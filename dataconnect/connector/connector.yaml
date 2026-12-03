@@ -1,0 +1,10 @@
+connectorId: "strata"
+generate:
+  javascriptSdk:
+    outputDir: "../../apps/web/src/lib/dataconnect-generated"
+    package: "@strata/dataconnect-web"
+    packageJsonDir: "../../apps/web"
+  adminNodeSdk:
+    outputDir: "../../apps/api/src/dataconnect-generated"
+    package: "@strata/dataconnect-admin"
+    packageJsonDir: "../../apps/api"

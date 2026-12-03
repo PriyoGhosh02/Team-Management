@@ -1,0 +1,855 @@
+# Strata — Firebase SQL Connect Mutations (Admin Backend Operations)
+
+# --- Users & Sessions ---
+
+mutation CreateUser(
+  $name: String!
+  $email: String!
+  $passwordHash: String!
+  $platformRole: PlatformRole!
+  $isEmailVerified: Boolean!
+  $emailVerificationTokenHash: String
+  $emailVerificationExpiresAt: Timestamp
+  $notificationPreferences: Any!
+  $lastLoginAt: Timestamp
+) @auth(level: NO_ACCESS) {
+  user_insert(
+    data: {
+      name: $name
+      email: $email
+      passwordHash: $passwordHash
+      platformRole: $platformRole
+      isEmailVerified: $isEmailVerified
+      emailVerificationTokenHash: $emailVerificationTokenHash
+      emailVerificationExpiresAt: $emailVerificationExpiresAt
+      notificationPreferences: $notificationPreferences
+      lastLoginAt: $lastLoginAt
+    }
+  )
+}
+
+mutation UpdateUser(
+  $id: UUID!
+  $name: String
+  $passwordHash: String
+  $avatarUrl: String
+  $avatarStorageKey: String
+  $jobTitle: String
+  $bio: String
+  $isEmailVerified: Boolean
+  $emailVerificationTokenHash: String
+  $emailVerificationExpiresAt: Timestamp
+  $passwordResetTokenHash: String
+  $passwordResetExpiresAt: Timestamp
+  $notificationPreferences: Any
+  $lastLoginAt: Timestamp
+) @auth(level: NO_ACCESS) {
+  user_update(
+    id: $id
+    data: {
+      name: $name
+      passwordHash: $passwordHash
+      avatarUrl: $avatarUrl
+      avatarStorageKey: $avatarStorageKey
+      jobTitle: $jobTitle
+      bio: $bio
+      isEmailVerified: $isEmailVerified
+      emailVerificationTokenHash: $emailVerificationTokenHash
+      emailVerificationExpiresAt: $emailVerificationExpiresAt
+      passwordResetTokenHash: $passwordResetTokenHash
+      passwordResetExpiresAt: $passwordResetExpiresAt
+      notificationPreferences: $notificationPreferences
+      lastLoginAt: $lastLoginAt
+      updatedAt_expr: "request.time"
+    }
+  )
+}
+
+mutation CreateRefreshToken(
+  $userId: UUID!
+  $familyId: String!
+  $tokenHash: String!
+  $expiresAt: Timestamp!
+  $userAgent: String
+  $ipAddress: String
+) @auth(level: NO_ACCESS) {
+  refreshToken_insert(
+    data: {
+      user: { id: $userId }
+      familyId: $familyId
+      tokenHash: $tokenHash
+      expiresAt: $expiresAt
+      userAgent: $userAgent
+      ipAddress: $ipAddress
+    }
+  )
+}
+
+mutation RevokeRefreshToken(
+  $id: UUID!
+  $revokedAt: Timestamp!
+  $replacedByHash: String
+) @auth(level: NO_ACCESS) {
+  refreshToken_update(
+    id: $id
+    data: { revokedAt: $revokedAt, replacedByHash: $replacedByHash, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation RevokeRefreshTokenIfActive(
+  $id: UUID!
+  $revokedAt: Timestamp!
+  $replacedByHash: String!
+) @auth(level: NO_ACCESS) {
+  refreshToken_updateMany(
+    where: { id: { eq: $id }, revokedAt: { isNull: true } }
+    data: { revokedAt: $revokedAt, replacedByHash: $replacedByHash, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation RevokeRefreshTokenFamily($familyId: String!, $revokedAt: Timestamp!)
+@auth(level: NO_ACCESS) {
+  refreshToken_updateMany(
+    where: { familyId: { eq: $familyId }, revokedAt: { isNull: true } }
+    data: { revokedAt: $revokedAt, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation RevokeRefreshTokenByHash($tokenHash: String!, $revokedAt: Timestamp!)
+@auth(level: NO_ACCESS) {
+  refreshToken_updateMany(
+    where: { tokenHash: { eq: $tokenHash }, revokedAt: { isNull: true } }
+    data: { revokedAt: $revokedAt, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation RevokeAllUserRefreshTokens($userId: UUID!, $revokedAt: Timestamp!)
+@auth(level: NO_ACCESS) {
+  refreshToken_updateMany(
+    where: { userId: { eq: $userId }, revokedAt: { isNull: true } }
+    data: { revokedAt: $revokedAt, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation RevokeOtherUserRefreshTokens(
+  $userId: UUID!
+  $keepId: UUID!
+  $revokedAt: Timestamp!
+) @auth(level: NO_ACCESS) {
+  refreshToken_updateMany(
+    where: {
+      userId: { eq: $userId }
+      id: { ne: $keepId }
+      revokedAt: { isNull: true }
+    }
+    data: { revokedAt: $revokedAt, updatedAt_expr: "request.time" }
+  )
+}
+
+# --- Organizations, Members & Invitations ---
+
+mutation CreateOrganization(
+  $id: UUID!
+  $name: String!
+  $slug: String!
+  $description: String
+  $ownerId: UUID!
+  $settings: Any!
+) @auth(level: NO_ACCESS) {
+  organization_insert(
+    data: {
+      id: $id
+      name: $name
+      slug: $slug
+      description: $description
+      owner: { id: $ownerId }
+      settings: $settings
+    }
+  )
+}
+
+mutation CreateOrganizationWithOwner(
+  $orgId: UUID!
+  $name: String!
+  $slug: String!
+  $description: String
+  $ownerId: UUID!
+  $settings: Any!
+) @auth(level: NO_ACCESS) @transaction {
+  organization_insert(
+    data: {
+      id: $orgId
+      name: $name
+      slug: $slug
+      description: $description
+      owner: { id: $ownerId }
+      settings: $settings
+    }
+  )
+  organizationMember_insert(
+    data: {
+      organization: { id: $orgId }
+      user: { id: $ownerId }
+      role: ORG_OWNER
+      status: ACTIVE
+    }
+  )
+}
+
+mutation UpdateOrganization(
+  $id: UUID!
+  $name: String
+  $description: String
+  $logoUrl: String
+  $logoStorageKey: String
+  $settings: Any
+  $deletedAt: Timestamp
+) @auth(level: NO_ACCESS) {
+  organization_update(
+    id: $id
+    data: {
+      name: $name
+      description: $description
+      logoUrl: $logoUrl
+      logoStorageKey: $logoStorageKey
+      settings: $settings
+      deletedAt: $deletedAt
+      updatedAt_expr: "request.time"
+    }
+  )
+}
+
+mutation CreateOrganizationMember(
+  $organizationId: UUID!
+  $userId: UUID!
+  $role: OrgRole!
+  $status: MemberStatus!
+  $invitedById: UUID
+) @auth(level: NO_ACCESS) {
+  organizationMember_insert(
+    data: {
+      organization: { id: $organizationId }
+      user: { id: $userId }
+      role: $role
+      status: $status
+      invitedById: $invitedById
+    }
+  )
+}
+
+mutation UpdateOrganizationMember(
+  $id: UUID!
+  $role: OrgRole
+  $status: MemberStatus
+) @auth(level: NO_ACCESS) {
+  organizationMember_update(
+    id: $id
+    data: { role: $role, status: $status, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation DeleteOrganizationMember($id: UUID!) @auth(level: NO_ACCESS) {
+  organizationMember_delete(id: $id)
+}
+
+mutation CreateInvitation(
+  $organizationId: UUID!
+  $email: String!
+  $role: OrgRole!
+  $projectIds: [UUID!]
+  $tokenHash: String!
+  $invitedById: UUID!
+  $expiresAt: Timestamp!
+) @auth(level: NO_ACCESS) {
+  invitation_insert(
+    data: {
+      organization: { id: $organizationId }
+      email: $email
+      role: $role
+      projectIds: $projectIds
+      tokenHash: $tokenHash
+      invitedBy: { id: $invitedById }
+      status: PENDING
+      expiresAt: $expiresAt
+    }
+  )
+}
+
+mutation UpdateInvitation(
+  $id: UUID!
+  $tokenHash: String
+  $expiresAt: Timestamp
+  $status: InvitationStatus
+  $acceptedAt: Timestamp
+) @auth(level: NO_ACCESS) {
+  invitation_update(
+    id: $id
+    data: {
+      tokenHash: $tokenHash
+      expiresAt: $expiresAt
+      status: $status
+      acceptedAt: $acceptedAt
+      updatedAt_expr: "request.time"
+    }
+  )
+}
+
+# --- Teams & TeamMembers ---
+
+mutation CreateTeam(
+  $id: UUID!
+  $organizationId: UUID!
+  $name: String!
+  $description: String
+  $color: String!
+  $leaderId: UUID
+) @auth(level: NO_ACCESS) {
+  team_insert(
+    data: {
+      id: $id
+      organization: { id: $organizationId }
+      name: $name
+      description: $description
+      color: $color
+      leaderId: $leaderId
+    }
+  )
+}
+
+mutation UpdateTeam(
+  $id: UUID!
+  $name: String
+  $description: String
+  $color: String
+  $leaderId: UUID
+  $deletedAt: Timestamp
+) @auth(level: NO_ACCESS) {
+  team_update(
+    id: $id
+    data: {
+      name: $name
+      description: $description
+      color: $color
+      leaderId: $leaderId
+      deletedAt: $deletedAt
+      updatedAt_expr: "request.time"
+    }
+  )
+}
+
+mutation CreateTeamMember(
+  $organizationId: UUID!
+  $teamId: UUID!
+  $userId: UUID!
+  $role: TeamMemberRole!
+) @auth(level: NO_ACCESS) {
+  teamMember_insert(
+    data: {
+      organization: { id: $organizationId }
+      team: { id: $teamId }
+      user: { id: $userId }
+      role: $role
+    }
+  )
+}
+
+mutation UpdateTeamMember($id: UUID!, $role: TeamMemberRole!)
+@auth(level: NO_ACCESS) {
+  teamMember_update(
+    id: $id
+    data: { role: $role, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation DeleteTeamMemberByTeamAndUser($teamId: UUID!, $userId: UUID!)
+@auth(level: NO_ACCESS) {
+  teamMember_deleteMany(where: { teamId: { eq: $teamId }, userId: { eq: $userId } })
+}
+
+mutation DeleteTeamMembersByTeam($teamId: UUID!) @auth(level: NO_ACCESS) {
+  teamMember_deleteMany(where: { teamId: { eq: $teamId } })
+}
+
+mutation DeleteTeamMembersByOrgAndUser($organizationId: UUID!, $userId: UUID!)
+@auth(level: NO_ACCESS) {
+  teamMember_deleteMany(
+    where: { organizationId: { eq: $organizationId }, userId: { eq: $userId } }
+  )
+}
+
+# --- Projects, ProjectMembers & Labels ---
+
+mutation CreateProject(
+  $id: UUID!
+  $organizationId: UUID!
+  $name: String!
+  $key: String!
+  $description: String
+  $status: ProjectStatus!
+  $priority: Priority!
+  $startDate: Timestamp
+  $deadline: Timestamp
+  $managerId: UUID
+  $teamId: UUID
+  $color: String!
+  $isPrivate: Boolean!
+) @auth(level: NO_ACCESS) {
+  project_insert(
+    data: {
+      id: $id
+      organizationId: $organizationId
+      name: $name
+      key: $key
+      description: $description
+      status: $status
+      priority: $priority
+      startDate: $startDate
+      deadline: $deadline
+      managerId: $managerId
+      teamId: $teamId
+      color: $color
+      isPrivate: $isPrivate
+      taskCounter: 0
+    }
+  )
+}
+
+mutation UpdateProject(
+  $id: UUID!
+  $name: String
+  $description: String
+  $status: ProjectStatus
+  $priority: Priority
+  $startDate: Timestamp
+  $deadline: Timestamp
+  $managerId: UUID
+  $teamId: UUID
+  $color: String
+  $isPrivate: Boolean
+  $deletedAt: Timestamp
+) @auth(level: NO_ACCESS) {
+  project_update(
+    id: $id
+    data: {
+      name: $name
+      description: $description
+      status: $status
+      priority: $priority
+      startDate: $startDate
+      deadline: $deadline
+      managerId: $managerId
+      teamId: $teamId
+      color: $color
+      isPrivate: $isPrivate
+      deletedAt: $deletedAt
+      updatedAt_expr: "request.time"
+    }
+  )
+}
+
+mutation ClearTeamFromProjects($organizationId: UUID!, $teamId: UUID!)
+@auth(level: NO_ACCESS) {
+  project_updateMany(
+    where: { organizationId: { eq: $organizationId }, teamId: { eq: $teamId } }
+    data: { teamId: null, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation IncrementProjectTaskCounter($id: UUID!) @auth(level: NO_ACCESS) {
+  project_update(
+    id: $id
+    data: { taskCounter_update: { inc: 1 }, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation CreateProjectMember(
+  $organizationId: UUID!
+  $projectId: UUID!
+  $userId: UUID!
+  $role: ProjectMemberRole!
+  $addedById: UUID
+) @auth(level: NO_ACCESS) {
+  projectMember_insert(
+    data: {
+      organization: { id: $organizationId }
+      project: { id: $projectId }
+      user: { id: $userId }
+      role: $role
+      addedById: $addedById
+    }
+  )
+}
+
+mutation UpdateProjectMember($id: UUID!, $role: ProjectMemberRole!)
+@auth(level: NO_ACCESS) {
+  projectMember_update(
+    id: $id
+    data: { role: $role, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation DeleteProjectMemberByProjectAndUser($projectId: UUID!, $userId: UUID!)
+@auth(level: NO_ACCESS) {
+  projectMember_deleteMany(
+    where: { projectId: { eq: $projectId }, userId: { eq: $userId } }
+  )
+}
+
+mutation DeleteProjectMembersByOrgAndUser($organizationId: UUID!, $userId: UUID!)
+@auth(level: NO_ACCESS) {
+  projectMember_deleteMany(
+    where: { organizationId: { eq: $organizationId }, userId: { eq: $userId } }
+  )
+}
+
+mutation CreateLabel(
+  $organizationId: UUID!
+  $projectId: UUID
+  $name: String!
+  $color: String!
+) @auth(level: NO_ACCESS) {
+  label_insert(
+    data: {
+      organization: { id: $organizationId }
+      projectId: $projectId
+      name: $name
+      color: $color
+    }
+  )
+}
+
+mutation UpdateLabel($id: UUID!, $name: String, $color: String)
+@auth(level: NO_ACCESS) {
+  label_update(
+    id: $id
+    data: { name: $name, color: $color, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation DeleteLabel($id: UUID!) @auth(level: NO_ACCESS) {
+  label_delete(id: $id)
+}
+
+# --- Tasks, TaskLabels, Checklists & Comments ---
+
+mutation CreateTask(
+  $id: UUID!
+  $organizationId: UUID!
+  $projectId: UUID!
+  $identifier: String!
+  $title: String!
+  $description: String
+  $status: String!
+  $priority: Priority!
+  $order: Float!
+  $assigneeId: UUID
+  $reporterId: UUID!
+  $startDate: Timestamp
+  $dueDate: Timestamp
+  $estimatedHours: Float
+  $completedAt: Timestamp
+) @auth(level: NO_ACCESS) {
+  task_insert(
+    data: {
+      id: $id
+      organization: { id: $organizationId }
+      projectId: $projectId
+      identifier: $identifier
+      title: $title
+      description: $description
+      status: $status
+      priority: $priority
+      order: $order
+      assigneeId: $assigneeId
+      reporter: { id: $reporterId }
+      startDate: $startDate
+      dueDate: $dueDate
+      estimatedHours: $estimatedHours
+      completedAt: $completedAt
+    }
+  )
+}
+
+mutation UpdateTask(
+  $id: UUID!
+  $title: String
+  $description: String
+  $status: String
+  $priority: Priority
+  $order: Float
+  $assigneeId: UUID
+  $startDate: Timestamp
+  $dueDate: Timestamp
+  $estimatedHours: Float
+  $completedAt: Timestamp
+  $deadlineReminderSentAt: Timestamp
+  $deletedAt: Timestamp
+) @auth(level: NO_ACCESS) {
+  task_update(
+    id: $id
+    data: {
+      title: $title
+      description: $description
+      status: $status
+      priority: $priority
+      order: $order
+      assigneeId: $assigneeId
+      startDate: $startDate
+      dueDate: $dueDate
+      estimatedHours: $estimatedHours
+      completedAt: $completedAt
+      deadlineReminderSentAt: $deadlineReminderSentAt
+      deletedAt: $deletedAt
+      updatedAt_expr: "request.time"
+    }
+  )
+}
+
+mutation SoftDeleteTasksByProject($projectId: UUID!, $deletedAt: Timestamp!)
+@auth(level: NO_ACCESS) {
+  task_updateMany(
+    where: { projectId: { eq: $projectId }, deletedAt: { isNull: true } }
+    data: { deletedAt: $deletedAt, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation ClaimTaskDeadlineReminder($id: UUID!, $now: Timestamp!)
+@auth(level: NO_ACCESS) {
+  task_updateMany(
+    where: { id: { eq: $id }, deadlineReminderSentAt: { isNull: true } }
+    data: { deadlineReminderSentAt: $now, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation AddTaskLabel($taskId: UUID!, $labelId: UUID!) @auth(level: NO_ACCESS) {
+  taskLabel_upsert(data: { task: { id: $taskId }, label: { id: $labelId } })
+}
+
+mutation RemoveTaskLabelsByTask($taskId: UUID!) @auth(level: NO_ACCESS) {
+  taskLabel_deleteMany(where: { taskId: { eq: $taskId } })
+}
+
+mutation CreateTaskChecklist(
+  $id: UUID!
+  $organizationId: UUID!
+  $projectId: UUID!
+  $taskId: UUID!
+  $title: String!
+) @auth(level: NO_ACCESS) {
+  taskChecklist_insert(
+    data: {
+      id: $id
+      organization: { id: $organizationId }
+      project: { id: $projectId }
+      task: { id: $taskId }
+      title: $title
+    }
+  )
+}
+
+mutation CreateTaskChecklistItem(
+  $checklistId: UUID!
+  $text: String!
+  $completed: Boolean!
+  $completedAt: Timestamp
+  $completedById: UUID
+  $order: Int!
+) @auth(level: NO_ACCESS) {
+  taskChecklistItem_insert(
+    data: {
+      checklist: { id: $checklistId }
+      text: $text
+      completed: $completed
+      completedAt: $completedAt
+      completedById: $completedById
+      order: $order
+    }
+  )
+}
+
+mutation UpdateTaskChecklistItem(
+  $id: UUID!
+  $text: String
+  $completed: Boolean
+  $completedAt: Timestamp
+  $completedById: UUID
+) @auth(level: NO_ACCESS) {
+  taskChecklistItem_update(
+    id: $id
+    data: {
+      text: $text
+      completed: $completed
+      completedAt: $completedAt
+      completedById: $completedById
+    }
+  )
+}
+
+mutation DeleteTaskChecklistItem($id: UUID!) @auth(level: NO_ACCESS) {
+  taskChecklistItem_delete(id: $id)
+}
+
+mutation CreateTaskComment(
+  $organizationId: UUID!
+  $projectId: UUID!
+  $taskId: UUID!
+  $authorId: UUID!
+  $parentId: UUID
+  $body: String!
+  $mentionUserIds: [UUID!]
+) @auth(level: NO_ACCESS) {
+  taskComment_insert(
+    data: {
+      organization: { id: $organizationId }
+      project: { id: $projectId }
+      task: { id: $taskId }
+      author: { id: $authorId }
+      parentId: $parentId
+      body: $body
+      mentionUserIds: $mentionUserIds
+    }
+  )
+}
+
+mutation UpdateTaskComment(
+  $id: UUID!
+  $body: String
+  $mentionUserIds: [UUID!]
+  $editedAt: Timestamp
+  $deletedAt: Timestamp
+) @auth(level: NO_ACCESS) {
+  taskComment_update(
+    id: $id
+    data: {
+      body: $body
+      mentionUserIds: $mentionUserIds
+      editedAt: $editedAt
+      deletedAt: $deletedAt
+      updatedAt_expr: "request.time"
+    }
+  )
+}
+
+# --- Attachments, Notifications & Activity Logs ---
+
+mutation CreateAttachment(
+  $organizationId: UUID!
+  $projectId: UUID!
+  $taskId: UUID
+  $commentId: UUID
+  $uploadedById: UUID!
+  $originalName: String!
+  $mimeType: String!
+  $sizeBytes: Int!
+  $storageProvider: AttachmentStorageProvider!
+  $storageKey: String!
+  $url: String
+) @auth(level: NO_ACCESS) {
+  attachment_insert(
+    data: {
+      organization: { id: $organizationId }
+      project: { id: $projectId }
+      taskId: $taskId
+      commentId: $commentId
+      uploadedBy: { id: $uploadedById }
+      originalName: $originalName
+      mimeType: $mimeType
+      sizeBytes: $sizeBytes
+      storageProvider: $storageProvider
+      storageKey: $storageKey
+      url: $url
+    }
+  )
+}
+
+mutation SoftDeleteAttachment($id: UUID!, $deletedAt: Timestamp!)
+@auth(level: NO_ACCESS) {
+  attachment_update(
+    id: $id
+    data: { deletedAt: $deletedAt, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation CreateNotification(
+  $organizationId: UUID!
+  $recipientId: UUID!
+  $actorId: UUID
+  $type: NotificationType!
+  $title: String!
+  $description: String!
+  $entityType: NotificationEntityType!
+  $entityId: String!
+  $actionUrl: String
+) @auth(level: NO_ACCESS) {
+  notification_insert(
+    data: {
+      organizationId: $organizationId
+      recipientId: $recipientId
+      actorId: $actorId
+      type: $type
+      title: $title
+      description: $description
+      entityType: $entityType
+      entityId: $entityId
+      actionUrl: $actionUrl
+      isRead: false
+    }
+  )
+}
+
+mutation MarkNotificationRead($id: UUID!, $readAt: Timestamp!)
+@auth(level: NO_ACCESS) {
+  notification_update(
+    id: $id
+    data: { isRead: true, readAt: $readAt, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation MarkAllNotificationsRead(
+  $organizationId: UUID!
+  $recipientId: UUID!
+  $readAt: Timestamp!
+) @auth(level: NO_ACCESS) {
+  notification_updateMany(
+    where: {
+      organizationId: { eq: $organizationId }
+      recipientId: { eq: $recipientId }
+      isRead: { eq: false }
+    }
+    data: { isRead: true, readAt: $readAt, updatedAt_expr: "request.time" }
+  )
+}
+
+mutation DeleteNotification($id: UUID!) @auth(level: NO_ACCESS) {
+  notification_delete(id: $id)
+}
+
+mutation CreateActivityLog(
+  $organizationId: UUID!
+  $projectId: UUID
+  $taskId: UUID
+  $teamId: UUID
+  $actorId: UUID
+  $actionType: String!
+  $entityType: String!
+  $entityId: String!
+  $previousValue: Any
+  $newValue: Any
+  $metadata: Any
+) @auth(level: NO_ACCESS) {
+  activityLog_insert(
+    data: {
+      organizationId: $organizationId
+      projectId: $projectId
+      taskId: $taskId
+      teamId: $teamId
+      actorId: $actorId
+      actionType: $actionType
+      entityType: $entityType
+      entityId: $entityId
+      previousValue: $previousValue
+      newValue: $newValue
+      metadata: $metadata
+    }
+  )
+}

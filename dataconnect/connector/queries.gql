@@ -1,0 +1,966 @@
+# Strata — Firebase SQL Connect Queries (Admin Backend Operations)
+
+# --- Users & Sessions ---
+
+query GetUserById($id: UUID!) @auth(level: NO_ACCESS) {
+  user(id: $id) {
+    id
+    name
+    email
+    passwordHash
+    avatarUrl
+    avatarStorageKey
+    jobTitle
+    bio
+    platformRole
+    isEmailVerified
+    emailVerificationTokenHash
+    emailVerificationExpiresAt
+    passwordResetTokenHash
+    passwordResetExpiresAt
+    notificationPreferences
+    lastLoginAt
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetUserByEmail($email: String!) @auth(level: NO_ACCESS) {
+  users(where: { email: { eq: $email }, deletedAt: { isNull: true } }, limit: 1) {
+    id
+    name
+    email
+    passwordHash
+    avatarUrl
+    avatarStorageKey
+    jobTitle
+    bio
+    platformRole
+    isEmailVerified
+    emailVerificationTokenHash
+    emailVerificationExpiresAt
+    passwordResetTokenHash
+    passwordResetExpiresAt
+    notificationPreferences
+    lastLoginAt
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query ListUsersByIds($ids: [UUID!]!) @auth(level: NO_ACCESS) {
+  users(where: { id: { in: $ids } }, limit: 500) {
+    id
+    name
+    email
+    avatarUrl
+    avatarStorageKey
+    jobTitle
+    bio
+    platformRole
+    isEmailVerified
+    notificationPreferences
+    lastLoginAt
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetUserByVerificationToken($tokenHash: String!) @auth(level: NO_ACCESS) {
+  users(
+    where: {
+      emailVerificationTokenHash: { eq: $tokenHash }
+      deletedAt: { isNull: true }
+    }
+    limit: 1
+  ) {
+    id
+    name
+    email
+    avatarUrl
+    jobTitle
+    bio
+    platformRole
+    isEmailVerified
+    emailVerificationExpiresAt
+    notificationPreferences
+    lastLoginAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetUserByResetToken($tokenHash: String!) @auth(level: NO_ACCESS) {
+  users(
+    where: {
+      passwordResetTokenHash: { eq: $tokenHash }
+      deletedAt: { isNull: true }
+    }
+    limit: 1
+  ) {
+    id
+    name
+    email
+    passwordResetExpiresAt
+    createdAt
+  }
+}
+
+query CountActiveUsers @auth(level: NO_ACCESS) {
+  users(where: { deletedAt: { isNull: true } }, limit: 5000) {
+    id
+  }
+}
+
+query GetRefreshTokenByHash($tokenHash: String!) @auth(level: NO_ACCESS) {
+  refreshTokens(where: { tokenHash: { eq: $tokenHash } }, limit: 1) {
+    id
+    userId
+    familyId
+    tokenHash
+    expiresAt
+    revokedAt
+    replacedByHash
+    userAgent
+    ipAddress
+    createdAt
+  }
+}
+
+query ListActiveRefreshTokensByUser($userId: UUID!) @auth(level: NO_ACCESS) {
+  refreshTokens(
+    where: { userId: { eq: $userId }, revokedAt: { isNull: true } }
+    orderBy: [{ createdAt: DESC }]
+    limit: 100
+  ) {
+    id
+    userId
+    familyId
+    expiresAt
+    userAgent
+    ipAddress
+    createdAt
+  }
+}
+
+# --- Organizations & Members ---
+
+query GetOrganizationById($id: UUID!) @auth(level: NO_ACCESS) {
+  organization(id: $id) {
+    id
+    name
+    slug
+    description
+    logoUrl
+    logoStorageKey
+    ownerId
+    settings
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetOrganizationBySlug($slug: String!) @auth(level: NO_ACCESS) {
+  organizations(where: { slug: { eq: $slug } }, limit: 1) {
+    id
+    slug
+  }
+}
+
+query ListActiveOrganizations @auth(level: NO_ACCESS) {
+  organizations(
+    where: { deletedAt: { isNull: true } }
+    orderBy: [{ createdAt: DESC }]
+    limit: 500
+  ) {
+    id
+    name
+    slug
+    description
+    logoUrl
+    ownerId
+    settings
+    createdAt
+    updatedAt
+  }
+}
+
+query ListOrganizationMembersByUser($userId: UUID!) @auth(level: NO_ACCESS) {
+  organizationMembers(
+    where: { userId: { eq: $userId }, status: { eq: ACTIVE } }
+    limit: 200
+  ) {
+    id
+    organizationId
+    userId
+    role
+    status
+    invitedById
+    joinedAt
+    createdAt
+    updatedAt
+    organization {
+      id
+      name
+      slug
+      description
+      logoUrl
+      ownerId
+      settings
+      deletedAt
+      createdAt
+      updatedAt
+    }
+  }
+}
+
+query ListOrganizationMembersByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  organizationMembers(
+    where: { organizationId: { eq: $organizationId } }
+    orderBy: [{ createdAt: ASC }]
+    limit: 500
+  ) {
+    id
+    organizationId
+    userId
+    role
+    status
+    invitedById
+    joinedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetOrganizationMemberById($id: UUID!) @auth(level: NO_ACCESS) {
+  organizationMember(id: $id) {
+    id
+    organizationId
+    userId
+    role
+    status
+    invitedById
+    joinedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetOrganizationMemberByOrgAndUser($organizationId: UUID!, $userId: UUID!)
+@auth(level: NO_ACCESS) {
+  organizationMembers(
+    where: { organizationId: { eq: $organizationId }, userId: { eq: $userId } }
+    limit: 1
+  ) {
+    id
+    organizationId
+    userId
+    role
+    status
+    invitedById
+    joinedAt
+    createdAt
+    updatedAt
+  }
+}
+
+# --- Invitations ---
+
+query ListInvitationsByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  invitations(
+    where: { organizationId: { eq: $organizationId } }
+    orderBy: [{ createdAt: DESC }]
+    limit: 200
+  ) {
+    id
+    organizationId
+    email
+    role
+    projectIds
+    invitedById
+    status
+    expiresAt
+    acceptedAt
+    createdAt
+  }
+}
+
+query GetInvitationById($id: UUID!) @auth(level: NO_ACCESS) {
+  invitation(id: $id) {
+    id
+    organizationId
+    email
+    role
+    projectIds
+    invitedById
+    status
+    expiresAt
+    acceptedAt
+    createdAt
+  }
+}
+
+query GetInvitationByTokenHash($tokenHash: String!) @auth(level: NO_ACCESS) {
+  invitations(where: { tokenHash: { eq: $tokenHash } }, limit: 1) {
+    id
+    organizationId
+    email
+    role
+    projectIds
+    invitedById
+    status
+    expiresAt
+    acceptedAt
+    createdAt
+  }
+}
+
+query GetPendingInvitation($organizationId: UUID!, $email: String!)
+@auth(level: NO_ACCESS) {
+  invitations(
+    where: {
+      organizationId: { eq: $organizationId }
+      email: { eq: $email }
+      status: { eq: PENDING }
+    }
+    limit: 1
+  ) {
+    id
+  }
+}
+
+# --- Teams & TeamMembers ---
+
+query ListTeamsByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  teams(
+    where: { organizationId: { eq: $organizationId }, deletedAt: { isNull: true } }
+    orderBy: [{ name: ASC }]
+    limit: 200
+  ) {
+    id
+    organizationId
+    name
+    description
+    color
+    leaderId
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetTeamByOrgAndName($organizationId: UUID!, $name: String!)
+@auth(level: NO_ACCESS) {
+  teams(
+    where: {
+      organizationId: { eq: $organizationId }
+      name: { eq: $name }
+      deletedAt: { isNull: true }
+    }
+    limit: 1
+  ) {
+    id
+    organizationId
+    name
+    description
+    color
+    leaderId
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query ListTeamsByIds($ids: [UUID!]!) @auth(level: NO_ACCESS) {
+  teams(where: { id: { in: $ids }, deletedAt: { isNull: true } }, limit: 200) {
+    id
+    organizationId
+    name
+    description
+    color
+    leaderId
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetTeamById($id: UUID!) @auth(level: NO_ACCESS) {
+  team(id: $id) {
+    id
+    organizationId
+    name
+    description
+    color
+    leaderId
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query ListTeamMembersByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  teamMembers(where: { organizationId: { eq: $organizationId } }, limit: 1000) {
+    id
+    organizationId
+    teamId
+    userId
+    role
+    joinedAt
+  }
+}
+
+query ListTeamMembersByTeam($teamId: UUID!) @auth(level: NO_ACCESS) {
+  teamMembers(
+    where: { teamId: { eq: $teamId } }
+    orderBy: [{ role: ASC }, { joinedAt: ASC }]
+    limit: 500
+  ) {
+    id
+    organizationId
+    teamId
+    userId
+    role
+    joinedAt
+  }
+}
+
+# --- Projects, ProjectMembers & Labels ---
+
+query ListProjectsByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  projects(
+    where: { organizationId: { eq: $organizationId }, deletedAt: { isNull: true } }
+    orderBy: [{ updatedAt: DESC }]
+    limit: 500
+  ) {
+    id
+    organizationId
+    name
+    key
+    description
+    status
+    priority
+    startDate
+    deadline
+    managerId
+    teamId
+    color
+    isPrivate
+    taskCounter
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetProjectById($id: UUID!) @auth(level: NO_ACCESS) {
+  project(id: $id) {
+    id
+    organizationId
+    name
+    key
+    description
+    status
+    priority
+    startDate
+    deadline
+    managerId
+    teamId
+    color
+    isPrivate
+    taskCounter
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetProjectByKey($organizationId: UUID!, $key: String!)
+@auth(level: NO_ACCESS) {
+  projects(
+    where: {
+      organizationId: { eq: $organizationId }
+      key: { eq: $key }
+      deletedAt: { isNull: true }
+    }
+    limit: 1
+  ) {
+    id
+    organizationId
+    name
+    key
+    description
+    status
+    priority
+    startDate
+    deadline
+    managerId
+    teamId
+    color
+    isPrivate
+    taskCounter
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query ListProjectsByIds($ids: [UUID!]!) @auth(level: NO_ACCESS) {
+  projects(where: { id: { in: $ids }, deletedAt: { isNull: true } }, limit: 500) {
+    id
+    organizationId
+    name
+    key
+    description
+    status
+    priority
+    startDate
+    deadline
+    managerId
+    teamId
+    color
+    isPrivate
+    taskCounter
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query ListProjectMembersByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  projectMembers(where: { organizationId: { eq: $organizationId } }, limit: 1000) {
+    id
+    organizationId
+    projectId
+    userId
+    role
+    addedById
+    createdAt
+  }
+}
+
+query ListProjectMembersByProject($projectId: UUID!) @auth(level: NO_ACCESS) {
+  projectMembers(
+    where: { projectId: { eq: $projectId } }
+    orderBy: [{ role: ASC }, { createdAt: ASC }]
+    limit: 500
+  ) {
+    id
+    organizationId
+    projectId
+    userId
+    role
+    addedById
+    createdAt
+  }
+}
+
+query ListLabelsByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  labels(
+    where: { organizationId: { eq: $organizationId } }
+    orderBy: [{ name: ASC }]
+    limit: 500
+  ) {
+    id
+    organizationId
+    projectId
+    name
+    color
+  }
+}
+
+query ListLabelsByIds($ids: [UUID!]!) @auth(level: NO_ACCESS) {
+  labels(where: { id: { in: $ids } }, limit: 200) {
+    id
+    organizationId
+    projectId
+    name
+    color
+  }
+}
+
+query GetLabelById($id: UUID!) @auth(level: NO_ACCESS) {
+  label(id: $id) {
+    id
+    organizationId
+    projectId
+    name
+    color
+  }
+}
+
+# --- Tasks, TaskLabels, Checklists, Comments ---
+
+query ListTasksByProject($projectId: UUID!, $organizationId: UUID!)
+@auth(level: NO_ACCESS) {
+  tasks(
+    where: {
+      projectId: { eq: $projectId }
+      organizationId: { eq: $organizationId }
+      deletedAt: { isNull: true }
+    }
+    orderBy: [{ order: ASC }, { createdAt: ASC }]
+    limit: 1000
+  ) {
+    id
+    organizationId
+    projectId
+    identifier
+    title
+    description
+    status
+    priority
+    order
+    assigneeId
+    reporterId
+    startDate
+    dueDate
+    estimatedHours
+    completedAt
+    deadlineReminderSentAt
+    deletedAt
+    createdAt
+    updatedAt
+    labels_via_TaskLabel {
+      id
+      organizationId
+      projectId
+      name
+      color
+    }
+  }
+}
+
+query ListTasksByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  tasks(
+    where: { organizationId: { eq: $organizationId }, deletedAt: { isNull: true } }
+    orderBy: [{ order: ASC }, { createdAt: ASC }]
+    limit: 2000
+  ) {
+    id
+    organizationId
+    projectId
+    identifier
+    title
+    description
+    status
+    priority
+    order
+    assigneeId
+    reporterId
+    startDate
+    dueDate
+    estimatedHours
+    completedAt
+    deadlineReminderSentAt
+    deletedAt
+    createdAt
+    updatedAt
+    labels_via_TaskLabel {
+      id
+      organizationId
+      projectId
+      name
+      color
+    }
+  }
+}
+
+query ListUpcomingTasks($now: Timestamp!, $horizon: Timestamp!)
+@auth(level: NO_ACCESS) {
+  tasks(
+    where: {
+      deletedAt: { isNull: true }
+      deadlineReminderSentAt: { isNull: true }
+      assigneeId: { isNull: false }
+      dueDate: { ge: $now, le: $horizon }
+    }
+    limit: 200
+  ) {
+    id
+    organizationId
+    projectId
+    identifier
+    title
+    status
+    assigneeId
+    dueDate
+  }
+}
+
+query GetTaskById($id: UUID!) @auth(level: NO_ACCESS) {
+  task(id: $id) {
+    id
+    organizationId
+    projectId
+    identifier
+    title
+    description
+    status
+    priority
+    order
+    assigneeId
+    reporterId
+    startDate
+    dueDate
+    estimatedHours
+    completedAt
+    deadlineReminderSentAt
+    deletedAt
+    createdAt
+    updatedAt
+    labels_via_TaskLabel {
+      id
+      organizationId
+      projectId
+      name
+      color
+    }
+  }
+}
+
+query ListTaskChecklistsByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  taskChecklists(where: { organizationId: { eq: $organizationId } }, limit: 2000) {
+    id
+    organizationId
+    projectId
+    taskId
+    title
+    createdAt
+    taskChecklistItems_on_checklist(orderBy: [{ order: ASC }]) {
+      id
+      text
+      completed
+      completedAt
+      completedById
+      order
+    }
+  }
+}
+
+query ListTaskChecklistsByTask($taskId: UUID!) @auth(level: NO_ACCESS) {
+  taskChecklists(
+    where: { taskId: { eq: $taskId } }
+    orderBy: [{ createdAt: ASC }]
+    limit: 100
+  ) {
+    id
+    organizationId
+    projectId
+    taskId
+    title
+    createdAt
+    taskChecklistItems_on_checklist(orderBy: [{ order: ASC }]) {
+      id
+      text
+      completed
+      completedAt
+      completedById
+      order
+    }
+  }
+}
+
+query GetTaskChecklistById($id: UUID!) @auth(level: NO_ACCESS) {
+  taskChecklist(id: $id) {
+    id
+    organizationId
+    projectId
+    taskId
+    title
+    createdAt
+    taskChecklistItems_on_checklist(orderBy: [{ order: ASC }]) {
+      id
+      text
+      completed
+      completedAt
+      completedById
+      order
+    }
+  }
+}
+
+query ListTaskCommentsByTask($taskId: UUID!) @auth(level: NO_ACCESS) {
+  taskComments(
+    where: { taskId: { eq: $taskId }, deletedAt: { isNull: true } }
+    orderBy: [{ createdAt: ASC }]
+    limit: 500
+  ) {
+    id
+    organizationId
+    projectId
+    taskId
+    authorId
+    parentId
+    body
+    mentionUserIds
+    editedAt
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query ListTaskCommentsByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  taskComments(
+    where: { organizationId: { eq: $organizationId }, deletedAt: { isNull: true } }
+    orderBy: [{ createdAt: ASC }]
+    limit: 2000
+  ) {
+    id
+    organizationId
+    projectId
+    taskId
+    authorId
+    parentId
+    body
+    mentionUserIds
+    editedAt
+    deletedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query GetTaskCommentById($id: UUID!) @auth(level: NO_ACCESS) {
+  taskComment(id: $id) {
+    id
+    organizationId
+    projectId
+    taskId
+    authorId
+    parentId
+    body
+    mentionUserIds
+    editedAt
+    deletedAt
+    createdAt
+  }
+}
+
+# --- Attachments, Notifications & Activity Logs ---
+
+query ListAttachmentsByOrg($organizationId: UUID!) @auth(level: NO_ACCESS) {
+  attachments(
+    where: { organizationId: { eq: $organizationId }, deletedAt: { isNull: true } }
+    orderBy: [{ createdAt: DESC }]
+    limit: 1000
+  ) {
+    id
+    organizationId
+    projectId
+    taskId
+    commentId
+    uploadedById
+    originalName
+    mimeType
+    sizeBytes
+    storageProvider
+    storageKey
+    url
+    deletedAt
+    createdAt
+  }
+}
+
+query GetAttachmentById($id: UUID!) @auth(level: NO_ACCESS) {
+  attachment(id: $id) {
+    id
+    organizationId
+    projectId
+    taskId
+    commentId
+    uploadedById
+    originalName
+    mimeType
+    sizeBytes
+    storageProvider
+    storageKey
+    url
+    deletedAt
+    createdAt
+  }
+}
+
+query ListNotifications($organizationId: UUID!, $recipientId: UUID!)
+@auth(level: NO_ACCESS) {
+  notifications(
+    where: {
+      organizationId: { eq: $organizationId }
+      recipientId: { eq: $recipientId }
+    }
+    orderBy: [{ createdAt: DESC }]
+    limit: 100
+  ) {
+    id
+    organizationId
+    recipientId
+    actorId
+    type
+    title
+    description
+    entityType
+    entityId
+    actionUrl
+    isRead
+    readAt
+    createdAt
+  }
+}
+
+query GetNotificationById($id: UUID!) @auth(level: NO_ACCESS) {
+  notification(id: $id) {
+    id
+    organizationId
+    recipientId
+    actorId
+    type
+    title
+    description
+    entityType
+    entityId
+    actionUrl
+    isRead
+    readAt
+    createdAt
+  }
+}
+
+query ListActivityLogsByOrg($organizationId: UUID!, $limit: Int)
+@auth(level: NO_ACCESS) {
+  activityLogs(
+    where: { organizationId: { eq: $organizationId } }
+    orderBy: [{ createdAt: DESC }]
+    limit: $limit
+  ) {
+    id
+    organizationId
+    projectId
+    taskId
+    teamId
+    actorId
+    actionType
+    entityType
+    entityId
+    previousValue
+    newValue
+    metadata
+    createdAt
+  }
+}
+
+query CountAllProjects @auth(level: NO_ACCESS) {
+  projects(where: { deletedAt: { isNull: true } }, limit: 5000) {
+    id
+  }
+}
+
+query CountAllTasks @auth(level: NO_ACCESS) {
+  tasks(where: { deletedAt: { isNull: true } }, limit: 10000) {
+    id
+  }
+}

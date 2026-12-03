@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Builds
+dist/
+.next/
+out/
+build/
+
+# Environment & Secrets
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Local Storage & Logs
+uploads/
+storage/
+logs/
+*.log
+
+# Firebase
+.firebase/
+dataconnect/.dataconnect/
+firebase-debug.log
+dataconnect-debug.log
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+*.tsbuildinfo

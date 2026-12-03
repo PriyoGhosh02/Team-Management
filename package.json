@@ -1,0 +1,32 @@
+{
+  "name": "strata-saas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Strata — Multi-Organization Project & Team Management SaaS Platform",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:dataconnect": "node scripts/dev.mjs --dataconnect",
+    "dev:api": "npm run dev --workspace=@strata/api",
+    "dev:api:memory": "npm run dev:memory --workspace=@strata/api",
+    "dev:web": "npm run dev --workspace=@strata/web",
+    "build": "npm run build --workspace=@strata/shared && npm run build --workspace=@strata/api && npm run build --workspace=@strata/web",
+    "build:shared": "npm run build --workspace=@strata/shared",
+    "build:api": "npm run build --workspace=@strata/api",
+    "build:web": "npm run build --workspace=@strata/web",
+    "start:api": "npm run start --workspace=@strata/api",
+    "start:web": "npm run start --workspace=@strata/web",
+    "test": "npm run test --workspace=@strata/api && npm run test --workspace=@strata/web",
+    "test:api": "npm run test --workspace=@strata/api",
+    "test:web": "npm run test --workspace=@strata/web",
+    "typecheck": "npm run typecheck --workspace=@strata/shared && npm run typecheck --workspace=@strata/api && npm run typecheck --workspace=@strata/web",
+    "seed": "npm run seed --workspace=@strata/api"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}

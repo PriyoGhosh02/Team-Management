@@ -1,0 +1,336 @@
+# Strata — Firebase SQL Connect (PostgreSQL) Relational Schema
+
+enum PlatformRole {
+  PLATFORM_SUPER_ADMIN
+  USER
+}
+
+enum OrgRole {
+  ORG_OWNER
+  ORG_ADMIN
+  PROJECT_MANAGER
+  TEAM_MEMBER
+  GUEST
+}
+
+enum MemberStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum TeamMemberRole {
+  LEADER
+  MEMBER
+}
+
+enum ProjectStatus {
+  PLANNING
+  IN_PROGRESS
+  ON_HOLD
+  COMPLETED
+  ARCHIVED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ProjectMemberRole {
+  MANAGER
+  MEMBER
+  GUEST
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum AttachmentStorageProvider {
+  LOCAL
+  S3
+  CLOUDINARY
+  FIREBASE
+}
+
+enum NotificationType {
+  TASK_ASSIGNED
+  DEADLINE_CHANGED
+  COMMENT_MENTIONED
+  PROJECT_INVITATION
+  TASK_STATUS_CHANGED
+  PROJECT_ASSIGNED_TO_TEAM
+  DEADLINE_APPROACHING
+}
+
+enum NotificationEntityType {
+  PROJECT
+  TASK
+  COMMENT
+  INVITATION
+  TEAM
+}
+
+type User @table {
+  id: UUID! @default(expr: "uuidV4()")
+  name: String! @col(dataType: "varchar(80)")
+  email: String! @unique @col(dataType: "varchar(160)")
+  passwordHash: String!
+  avatarUrl: String
+  avatarStorageKey: String
+  jobTitle: String @col(dataType: "varchar(80)")
+  bio: String @col(dataType: "varchar(400)")
+  platformRole: PlatformRole! @default(value: USER)
+  isEmailVerified: Boolean! @default(value: false)
+  emailVerificationTokenHash: String @index
+  emailVerificationExpiresAt: Timestamp
+  passwordResetTokenHash: String @index
+  passwordResetExpiresAt: Timestamp
+  notificationPreferences: Any!
+  lastLoginAt: Timestamp
+  deletedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type RefreshToken @table {
+  id: UUID! @default(expr: "uuidV4()")
+  user: User!
+  familyId: String! @index
+  tokenHash: String! @unique
+  expiresAt: Timestamp! @index
+  revokedAt: Timestamp
+  replacedByHash: String
+  userAgent: String
+  ipAddress: String
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Organization @table {
+  id: UUID! @default(expr: "uuidV4()")
+  name: String! @col(dataType: "varchar(80)")
+  slug: String! @unique @col(dataType: "varchar(100)")
+  description: String @col(dataType: "varchar(500)")
+  logoUrl: String
+  logoStorageKey: String
+  owner: User!
+  settings: Any!
+  deletedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type OrganizationMember @table @unique(fields: ["organization", "user"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  user: User!
+  role: OrgRole!
+  status: MemberStatus! @default(value: ACTIVE)
+  invitedBy: User
+  joinedAt: Timestamp! @default(expr: "request.time")
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Team @table {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  name: String! @col(dataType: "varchar(80)") @searchable
+  description: String @col(dataType: "varchar(400)") @searchable
+  color: String! @default(value: "#6366f1")
+  leader: User
+  deletedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type TeamMember @table @unique(fields: ["team", "user"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  team: Team!
+  user: User!
+  role: TeamMemberRole! @default(value: MEMBER)
+  joinedAt: Timestamp! @default(expr: "request.time")
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Project @table @index(fields: ["organizationId", "status"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  organizationId: UUID!
+  organization: Organization! @ref(fields: "organizationId", references: "id")
+  name: String! @col(dataType: "varchar(100)") @searchable
+  key: String! @col(dataType: "varchar(10)") @searchable
+  description: String @searchable
+  status: ProjectStatus! @default(value: PLANNING)
+  priority: Priority! @default(value: MEDIUM)
+  startDate: Timestamp
+  deadline: Timestamp
+  manager: User
+  team: Team
+  color: String! @default(value: "#4f46e5")
+  isPrivate: Boolean! @default(value: false)
+  taskCounter: Int! @default(value: 0)
+  deletedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type ProjectMember @table @unique(fields: ["project", "user"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  project: Project!
+  user: User!
+  role: ProjectMemberRole! @default(value: MEMBER)
+  addedBy: User
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Label @table {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  project: Project
+  name: String! @col(dataType: "varchar(32)")
+  color: String! @default(value: "#6366f1")
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Task @table @index(fields: ["projectId", "status", "order"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  projectId: UUID!
+  project: Project! @ref(fields: "projectId", references: "id")
+  identifier: String! @searchable
+  title: String! @col(dataType: "varchar(180)") @searchable
+  description: String @searchable
+  status: String! @default(value: "todo")
+  priority: Priority! @default(value: MEDIUM)
+  order: Float! @default(value: 0.0)
+  assignee: User
+  reporter: User!
+  startDate: Timestamp
+  dueDate: Timestamp @index
+  estimatedHours: Float
+  completedAt: Timestamp
+  deadlineReminderSentAt: Timestamp
+  deletedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type TaskLabel @table(key: ["task", "label"]) {
+  task: Task!
+  label: Label!
+}
+
+type TaskChecklist @table {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  project: Project!
+  task: Task!
+  title: String! @col(dataType: "varchar(100)") @default(value: "Checklist")
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type TaskChecklistItem @table {
+  id: UUID! @default(expr: "uuidV4()")
+  checklist: TaskChecklist!
+  text: String! @col(dataType: "varchar(240)")
+  completed: Boolean! @default(value: false)
+  completedAt: Timestamp
+  completedBy: User
+  order: Int! @default(value: 0)
+}
+
+type TaskComment @table {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  project: Project!
+  task: Task!
+  author: User!
+  parentId: UUID
+  body: String! @searchable
+  mentionUserIds: [UUID!]
+  editedAt: Timestamp
+  deletedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Attachment @table {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  project: Project!
+  task: Task
+  comment: TaskComment
+  uploadedBy: User!
+  originalName: String! @col(dataType: "varchar(255)")
+  mimeType: String!
+  sizeBytes: Int!
+  storageProvider: AttachmentStorageProvider!
+  storageKey: String!
+  url: String
+  deletedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Notification @table @index(fields: ["recipientId", "organizationId", "isRead"]) {
+  id: UUID! @default(expr: "uuidV4()")
+  organizationId: UUID!
+  organization: Organization! @ref(fields: "organizationId", references: "id")
+  recipientId: UUID!
+  recipient: User! @ref(fields: "recipientId", references: "id")
+  actor: User
+  type: NotificationType!
+  title: String! @col(dataType: "varchar(160)")
+  description: String! @col(dataType: "varchar(500)")
+  entityType: NotificationEntityType!
+  entityId: String!
+  actionUrl: String
+  isRead: Boolean! @default(value: false)
+  readAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Invitation @table {
+  id: UUID! @default(expr: "uuidV4()")
+  organization: Organization!
+  email: String!
+  role: OrgRole!
+  projectIds: [UUID!]
+  tokenHash: String! @unique
+  invitedBy: User!
+  status: InvitationStatus! @default(value: PENDING)
+  expiresAt: Timestamp!
+  acceptedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type ActivityLog @table @index(fields: ["organizationId", "createdAt"], order: [ASC, DESC]) {
+  id: UUID! @default(expr: "uuidV4()")
+  organizationId: UUID!
+  organization: Organization! @ref(fields: "organizationId", references: "id")
+  project: Project
+  task: Task
+  team: Team
+  actor: User
+  actionType: String!
+  entityType: String!
+  entityId: String!
+  previousValue: Any
+  newValue: Any
+  metadata: Any
+  createdAt: Timestamp! @default(expr: "request.time")
+}

@@ -1,0 +1,12 @@
+specVersion: "v1"
+serviceId: "team-management-5c1d7-service"
+location: "us-east4"
+schema:
+  source: "./schema"
+  datasource:
+    postgresql:
+      database: "team-management"
+      cloudSql:
+        instanceId: "team-management-5c1d7-fdc"
+      schemaValidation: "COMPATIBLE"
+connectorDirs: ["./connector"]

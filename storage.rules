@@ -1,0 +1,13 @@
+rules_version = '2';
+
+// Cloud Storage Security Rules for Strata (team-management-5c1d7)
+// All file uploads, previews, and signed downloads are brokered by the backend
+// Express API after verifying JWT authentication, organization membership,
+// and project/guest RBAC isolation. Direct client access is denied by default.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}
