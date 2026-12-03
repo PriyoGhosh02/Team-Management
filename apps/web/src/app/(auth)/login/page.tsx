@@ -6,20 +6,22 @@ import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
+import { Eye, EyeOff } from 'lucide-react';
 import { LoginInput, OrganizationDto, UserDto, loginSchema } from '@strata/shared';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
-import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { AuthShell } from '@/components/auth/auth-shell';
+import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 
 export default function LoginPage() {
   const router = useRouter();
   const setSession = useAuthStore((s) => s.setSession);
   const setOrganizations = useAuthStore((s) => s.setOrganizations);
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
@@ -41,6 +43,7 @@ export default function LoginPage() {
         { orgId: null }
       );
       setOrganizations(meRes.data.organizations);
+
       toast.success(`Welcome back, ${data.user.name}`);
       router.replace('/dashboard');
     } catch (err) {
@@ -51,81 +54,74 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md space-y-6">
-        <div className="flex flex-col items-center text-center space-y-2">
-          <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary text-primary-foreground font-bold shadow-subtle">
-              S
-            </div>
-            <span className="text-lg font-semibold tracking-tight">Strata</span>
+    <AuthShell
+      title="Sign in to WorkSphere"
+      description="Enter your credentials to access your team workspace."
+      footer={
+        <>
+          Don&apos;t have an account?{' '}
+          <Link href="/register" className="font-medium text-primary hover:underline">
+            Create a workspace
           </Link>
-          <p className="text-xs text-muted-foreground">
-            Sign in to your organization workspace
-          </p>
+        </>
+      }
+    >
+      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="login-email">Email</Label>
+          <Input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@company.com"
+            {...form.register('email')}
+          />
+          {form.formState.errors.email && (
+            <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
+          )}
         </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Sign In</CardTitle>
-            <CardDescription>Enter your work email and password to continue.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="login-email">Email</Label>
-                <Input
-                  id="login-email"
-                  type="email"
-                  autoComplete="email"
-                  placeholder="you@company.com"
-                  {...form.register('email')}
-                />
-                {form.formState.errors.email ? (
-                  <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
-                ) : null}
-              </div>
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between">
+            <Label htmlFor="login-password">Password</Label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative">
+            <Input
+              id="login-password"
+              type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
+              placeholder="••••••••"
+              className="pr-9"
+              {...form.register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide secret characters' : 'Reveal secret characters'}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+          {form.formState.errors.password && (
+            <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+          )}
+        </div>
 
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="login-password">Password</Label>
-                  <Link
-                    href="/forgot-password"
-                    className="text-[11px] font-medium text-primary hover:underline"
-                  >
-                    Forgot password?
-                  </Link>
-                </div>
-                <Input
-                  id="login-password"
-                  type="password"
-                  autoComplete="current-password"
-                  placeholder="••••••••"
-                  {...form.register('password')}
-                />
-                {form.formState.errors.password ? (
-                  <p className="text-xs text-destructive">
-                    {form.formState.errors.password.message}
-                  </p>
-                ) : null}
-              </div>
+        <Button type="submit" className="w-full" disabled={submitting}>
+          {submitting ? 'Signing in...' : 'Sign In'}
+        </Button>
+      </form>
 
-              <Button type="submit" className="w-full" disabled={submitting}>
-                {submitting ? 'Signing in...' : 'Sign In'}
-              </Button>
-            </form>
-
-            <GoogleAuthButton disabled={submitting} />
-
-            <p className="mt-4 text-center text-xs text-muted-foreground">
-              Don&apos;t have an account?{' '}
-              <Link href="/register" className="font-medium text-primary hover:underline">
-                Create workspace
-              </Link>
-            </p>
-          </CardContent>
-        </Card>
+      <div className="mt-4">
+        <GoogleAuthButton disabled={submitting} />
       </div>
-    </div>
+    </AuthShell>
   );
 }

@@ -49,7 +49,7 @@ export function GoogleAuthButton({ organizationName, disabled }: GoogleAuthButto
 
       toast.success(
         data.isNewUser
-          ? `Welcome to Strata, ${data.user.name}! Workspace created.`
+          ? `Welcome to WorkSphere, ${data.user.name}! Workspace created.`
           : `Welcome back, ${data.user.name}`
       );
       router.replace('/dashboard');

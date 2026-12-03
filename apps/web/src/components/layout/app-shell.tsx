@@ -11,6 +11,7 @@ import { CreateOrgDialog } from '@/components/modals/create-org-dialog';
 import { CreateProjectDialog } from '@/components/modals/create-project-dialog';
 import { CreateTaskDialog } from '@/components/modals/create-task-dialog';
 import { CreateTeamDialog } from '@/components/modals/create-team-dialog';
+import { HelpCenterDialog } from '@/components/modals/help-center-dialog';
 import { InviteMemberDialog } from '@/components/modals/invite-member-dialog';
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -19,6 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const accessToken = useAuthStore((s) => s.accessToken);
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [createOrgOpen, setCreateOrgOpen] = useState(false);
   const [createProjectOpen, setCreateProjectOpen] = useState(false);
   const [createTaskOpen, setCreateTaskOpen] = useState(false);
@@ -44,7 +46,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Skeleton className="h-3 w-52" />
             </div>
           </div>
-          <Skeleton className="h-32 w-full rounded-xl" />
+          <Skeleton className="h-32 w-full rounded-lg" />
         </div>
       </div>
     );
@@ -54,14 +56,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex h-screen overflow-hidden bg-background">
       {/* Desktop Sidebar */}
       <div className="hidden lg:block h-full shrink-0">
-        <Sidebar onOpenCreateOrg={() => setCreateOrgOpen(true)} />
+        <Sidebar
+          onOpenCreateOrg={() => setCreateOrgOpen(true)}
+          onOpenHelp={() => setHelpOpen(true)}
+        />
       </div>
 
       {/* Mobile Drawer */}
       {mobileSidebarOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/50"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[1px]"
             onClick={() => setMobileSidebarOpen(false)}
           />
           <div className="relative z-10 h-full">
@@ -69,6 +74,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               onOpenCreateOrg={() => {
                 setMobileSidebarOpen(false);
                 setCreateOrgOpen(true);
+              }}
+              onOpenHelp={() => {
+                setMobileSidebarOpen(false);
+                setHelpOpen(true);
               }}
               onNavigate={() => setMobileSidebarOpen(false)}
             />
@@ -80,6 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex flex-1 flex-col min-w-0 overflow-hidden">
         <Topbar
           onOpenMobileSidebar={() => setMobileSidebarOpen(true)}
+          onOpenHelp={() => setHelpOpen(true)}
           onOpenCreateProject={() => setCreateProjectOpen(true)}
           onOpenCreateTask={() => setCreateTaskOpen(true)}
           onOpenCreateTeam={() => setCreateTeamOpen(true)}
@@ -91,6 +101,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Global Action Modals */}
+      <HelpCenterDialog open={helpOpen} onOpenChange={setHelpOpen} />
       <CreateOrgDialog open={createOrgOpen} onOpenChange={setCreateOrgOpen} />
       <CreateProjectDialog open={createProjectOpen} onOpenChange={setCreateProjectOpen} />
       <CreateTaskDialog open={createTaskOpen} onOpenChange={setCreateTaskOpen} />

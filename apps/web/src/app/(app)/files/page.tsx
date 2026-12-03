@@ -98,7 +98,7 @@ export default function FilesPage() {
       <PageHeader
         title="Files & Attachments"
         description="Browse, preview, upload, and download project assets across your workspace."
-        breadcrumbs={[{ label: 'Strata' }, { label: 'Files' }]}
+        breadcrumbs={[{ label: 'WorkSphere' }, { label: 'Files' }]}
         actions={
           hasOrgPermission(myRole, 'file:upload') && projects.length > 0 ? (
             <div className="flex items-center gap-2">

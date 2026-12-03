@@ -15,6 +15,7 @@ const config: Config = {
       },
       colors: {
         background: 'hsl(var(--background))',
+        sidebar: 'hsl(var(--sidebar))',
         foreground: 'hsl(var(--foreground))',
         card: {
           DEFAULT: 'hsl(var(--card))',
@@ -40,6 +41,9 @@ const config: Config = {
           DEFAULT: 'hsl(var(--accent))',
           foreground: 'hsl(var(--accent-foreground))',
         },
+        success: 'hsl(var(--success))',
+        warning: 'hsl(var(--warning))',
+        info: 'hsl(var(--info))',
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
@@ -54,8 +58,8 @@ const config: Config = {
         sm: 'calc(var(--radius) - 4px)',
       },
       boxShadow: {
-        subtle: '0 1px 2px 0 rgb(0 0 0 / 0.04)',
-        elevated: '0 8px 24px -4px rgb(0 0 0 / 0.08), 0 2px 6px -1px rgb(0 0 0 / 0.04)',
+        subtle: '0 1px 2px 0 rgb(15 23 42 / 0.04)',
+        elevated: '0 10px 25px -5px rgb(15 23 42 / 0.08), 0 4px 10px -4px rgb(15 23 42 / 0.04)',
       },
     },
   },

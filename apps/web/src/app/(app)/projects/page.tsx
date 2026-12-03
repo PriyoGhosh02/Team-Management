@@ -6,6 +6,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Archive,
   FolderKanban,
+  LayoutGrid,
+  List,
   Lock,
   Plus,
   RotateCcw,
@@ -23,13 +25,12 @@ import { api } from '@/lib/api';
 import { PRIORITY_CONFIG, PROJECT_STATUS_CONFIG, cn, formatDueDate } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
 import { PageHeader } from '@/components/layout/page-header';
-import { CreateProjectDialog } from '@/components/modals/create-project-dialog';
 import { UserAvatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { EmptyState, Skeleton } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
+import { EmptyState, Skeleton } from '@/components/ui/empty-state';
 import {
   Select,
   SelectContent,
@@ -37,27 +38,43 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { CreateProjectDialog } from '@/components/modals/create-project-dialog';
 
 export default function ProjectsPage() {
   const queryClient = useQueryClient();
-  const activeOrgId = useAuthStore((s) => s.activeOrgId);
-  const organizations = useAuthStore((s) => s.organizations);
+  const { activeOrgId, organizations } = useAuthStore();
   const myRole = organizations.find((o) => o.id === activeOrgId)?.myRole;
 
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all_active');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [teamFilter, setTeamFilter] = useState('all');
   const [createOpen, setCreateOpen] = useState(false);
 
+  const { data: teams = [] } = useQuery({
+    queryKey: ['teams', activeOrgId],
+    queryFn: async () => (await api.get<TeamDto[]>('/api/teams')).data,
+    enabled: Boolean(activeOrgId) && myRole !== 'guest',
+  });
+
   const { data: projects = [], isLoading } = useQuery({
     queryKey: ['projects', activeOrgId, statusFilter, priorityFilter, teamFilter, search],
     queryFn: async () => {
       const params = new URLSearchParams();
-      if (statusFilter === 'all_active') {
-        // default backend hides archived
-      } else {
+      if (statusFilter === 'all') {
+        params.set('includeArchived', 'true');
+      } else if (statusFilter !== 'all_active') {
         params.set('status', statusFilter);
+        if (statusFilter === 'archived') params.set('includeArchived', 'true');
       }
       if (priorityFilter !== 'all') params.set('priority', priorityFilter);
       if (teamFilter !== 'all') params.set('teamId', teamFilter);
@@ -67,19 +84,13 @@ export default function ProjectsPage() {
     enabled: Boolean(activeOrgId),
   });
 
-  const { data: teams = [] } = useQuery({
-    queryKey: ['teams', activeOrgId],
-    queryFn: async () => (await api.get<TeamDto[]>('/api/teams')).data,
-    enabled: Boolean(activeOrgId) && myRole !== 'guest',
-  });
-
   const archiveMutation = useMutation({
     mutationFn: ({ id, restore }: { id: string; restore: boolean }) =>
       api.post(`/api/projects/${id}/${restore ? 'restore' : 'archive'}`),
-    onSuccess: (_res, vars) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['projects'] });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      toast.success(vars.restore ? 'Project restored' : 'Project archived');
+      void queryClient.invalidateQueries({ queryKey: ['dashboard-overview'] });
+      toast.success('Project updated');
     },
     onError: (err: Error) => toast.error(err.message),
   });
@@ -88,30 +99,60 @@ export default function ProjectsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Projects"
-        description="Manage deliverables, Kanban workflows, deadlines, and client-shared initiatives."
-        breadcrumbs={[{ label: 'Strata' }, { label: 'Projects' }]}
+        description="Track initiatives, sprint progress, owners, and multi-view project workspaces."
+        breadcrumbs={[{ label: 'WorkSphere' }, { label: 'Projects' }]}
         actions={
-          hasOrgPermission(myRole, 'project:create') ? (
-            <Button size="sm" onClick={() => setCreateOpen(true)}>
-              <Plus className="h-3.5 w-3.5" />
-              New Project
-            </Button>
-          ) : null
+          <div className="flex items-center gap-2">
+            <div className="inline-flex rounded-lg border border-border bg-card p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('grid')}
+                aria-label="Grid view"
+                className={cn(
+                  'rounded-md p-1.5 transition-colors',
+                  viewMode === 'grid'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                aria-label="List view"
+                className={cn(
+                  'rounded-md p-1.5 transition-colors',
+                  viewMode === 'list'
+                    ? 'bg-primary text-primary-foreground'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <List className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            {hasOrgPermission(myRole, 'project:create') ? (
+              <Button size="sm" onClick={() => setCreateOpen(true)}>
+                <Plus className="h-3.5 w-3.5" />
+                New Project
+              </Button>
+            ) : null}
+          </div>
         }
       />
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[200px] max-w-xs">
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search projects..."
-            className="pl-9"
+            className="pl-9 h-9 text-xs"
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-40">
+          <SelectTrigger className="h-9 w-40 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -125,7 +166,7 @@ export default function ProjectsPage() {
           </SelectContent>
         </Select>
         <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-          <SelectTrigger className="w-36">
+          <SelectTrigger className="h-9 w-36 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -139,7 +180,7 @@ export default function ProjectsPage() {
         </Select>
         {teams.length > 0 ? (
           <Select value={teamFilter} onValueChange={setTeamFilter}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger className="h-9 w-40 text-xs">
               <SelectValue placeholder="All Teams" />
             </SelectTrigger>
             <SelectContent>
@@ -157,7 +198,7 @@ export default function ProjectsPage() {
       {isLoading ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-44 rounded-xl" />
+            <Skeleton key={i} className="h-44 rounded-lg" />
           ))}
         </div>
       ) : projects.length === 0 ? (
@@ -174,7 +215,7 @@ export default function ProjectsPage() {
             ) : undefined
           }
         />
-      ) : (
+      ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {projects.map((p) => {
             const statusCfg = PROJECT_STATUS_CONFIG[p.status];
@@ -193,9 +234,7 @@ export default function ProjectsPage() {
                         <span className="font-mono text-[11px] font-semibold text-muted-foreground">
                           {p.key}
                         </span>
-                        {p.isPrivate ? (
-                          <Lock className="h-3 w-3 text-muted-foreground" />
-                        ) : null}
+                        {p.isPrivate ? <Lock className="h-3 w-3 text-muted-foreground" /> : null}
                       </div>
                       <h3 className="truncate text-sm font-semibold group-hover:text-primary">
                         {p.name}
@@ -230,15 +269,15 @@ export default function ProjectsPage() {
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge className={statusCfg.badgeClass}>{statusCfg.label}</Badge>
                     <Badge className={prioCfg.badgeClass}>{prioCfg.label}</Badge>
-                    {p.team ? (
-                      <Badge variant="outline">{p.team.name}</Badge>
-                    ) : null}
+                    {p.team ? <Badge variant="outline">{p.team.name}</Badge> : null}
                   </div>
 
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                      <span>Progress ({p.completedTaskCount}/{p.taskCount})</span>
-                      <span className="font-semibold text-foreground">{p.progress}%</span>
+                      <span>
+                        Progress ({p.completedTaskCount}/{p.taskCount})
+                      </span>
+                      <span className="font-semibold text-foreground tabular-nums">{p.progress}%</span>
                     </div>
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
                       <div
@@ -252,11 +291,7 @@ export default function ProjectsPage() {
                     <div className="flex items-center gap-2">
                       {p.manager ? (
                         <>
-                          <UserAvatar
-                            name={p.manager.name}
-                            src={p.manager.avatarUrl}
-                            size="xs"
-                          />
+                          <UserAvatar name={p.manager.name} src={p.manager.avatarUrl} size="xs" />
                           <span>{p.manager.name}</span>
                         </>
                       ) : (
@@ -274,6 +309,91 @@ export default function ProjectsPage() {
             );
           })}
         </div>
+      ) : (
+        <Card>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Project</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Priority</TableHead>
+                <TableHead>Owner</TableHead>
+                <TableHead>Progress</TableHead>
+                <TableHead>Deadline</TableHead>
+                <TableHead className="text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {projects.map((p) => {
+                const statusCfg = PROJECT_STATUS_CONFIG[p.status];
+                const prioCfg = PRIORITY_CONFIG[p.priority];
+                const due = formatDueDate(p.deadline);
+                return (
+                  <TableRow key={p.id}>
+                    <TableCell>
+                      <Link href={`/projects/${p.id}`} className="flex items-center gap-2.5 hover:text-primary">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: p.color }}
+                        />
+                        <span className="font-mono text-xs text-muted-foreground">{p.key}</span>
+                        <span className="font-semibold text-foreground">{p.name}</span>
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={statusCfg.badgeClass}>{statusCfg.label}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      <Badge className={prioCfg.badgeClass}>{prioCfg.label}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      {p.manager ? (
+                        <div className="flex items-center gap-2">
+                          <UserAvatar name={p.manager.name} src={p.manager.avatarUrl} size="xs" />
+                          <span className="text-xs">{p.manager.name}</span>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">{p.memberCount} members</span>
+                      )}
+                    </TableCell>
+                    <TableCell className="w-36">
+                      <div className="flex items-center gap-2 text-xs">
+                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                          <div
+                            className="h-full rounded-full bg-primary"
+                            style={{ width: `${p.progress}%` }}
+                          />
+                        </div>
+                        <span className="tabular-nums font-medium">{p.progress}%</span>
+                      </div>
+                    </TableCell>
+                    <TableCell className={cn('text-xs', due.isOverdue && 'text-destructive font-medium')}>
+                      {p.deadline ? due.label : '—'}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {hasOrgPermission(myRole, 'project:archive') ? (
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          title={p.status === 'archived' ? 'Restore' : 'Archive'}
+                          onClick={() =>
+                            archiveMutation.mutate({ id: p.id, restore: p.status === 'archived' })
+                          }
+                        >
+                          {p.status === 'archived' ? (
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          ) : (
+                            <Archive className="h-3.5 w-3.5" />
+                          )}
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+        </Card>
       )}
 
       <CreateProjectDialog open={createOpen} onOpenChange={setCreateOpen} />

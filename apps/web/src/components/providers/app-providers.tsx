@@ -7,6 +7,7 @@ import { Toaster } from 'sonner';
 import { OrganizationDto, UserDto } from '@strata/shared';
 import { api, refreshAccessToken } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
+import { TooltipProvider } from '@/components/ui/tooltip';
 
 function AuthBootstrapper({ children }: { children: React.ReactNode }) {
   const setBootstrapped = useAuthStore((s) => s.setBootstrapped);
@@ -77,8 +78,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={queryClient}>
-        <AuthBootstrapper>{children}</AuthBootstrapper>
-        <Toaster richColors position="bottom-right" closeButton />
+        <TooltipProvider delayDuration={250}>
+          <AuthBootstrapper>{children}</AuthBootstrapper>
+          <Toaster richColors position="bottom-right" closeButton />
+        </TooltipProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );

@@ -3,9 +3,9 @@ import { AppProviders } from '@/components/providers/app-providers';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Strata — Project & Team Operations SaaS',
+  title: 'WorkSphere — Project & Team Management SaaS',
   description:
-    'Multi-organization project management, Kanban collaboration, analytics, and team workflows.',
+    'Centralized workspace for projects, teams, Kanban workflows, deadlines, and business analytics.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

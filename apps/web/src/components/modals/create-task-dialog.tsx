@@ -39,11 +39,13 @@ export function CreateTaskDialog({
   onOpenChange,
   defaultProjectId,
   defaultStatus = 'todo',
+  defaultDueDate,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   defaultProjectId?: string;
   defaultStatus?: string;
+  defaultDueDate?: string;
 }) {
   const queryClient = useQueryClient();
   const activeOrgId = useAuthStore((s) => s.activeOrgId);
@@ -78,13 +80,16 @@ export function CreateTaskDialog({
   useEffect(() => {
     if (open) {
       form.setValue('status', defaultStatus);
+      if (defaultDueDate) {
+        form.setValue('dueDate', defaultDueDate);
+      }
       if (defaultProjectId) {
         form.setValue('projectId', defaultProjectId);
       } else if (!form.getValues('projectId') && projects[0]) {
         form.setValue('projectId', projects[0].id);
       }
     }
-  }, [open, defaultProjectId, defaultStatus, projects, form]);
+  }, [open, defaultProjectId, defaultStatus, defaultDueDate, projects, form]);
 
   const mutation = useMutation({
     mutationFn: (values: CreateTaskInput) =>

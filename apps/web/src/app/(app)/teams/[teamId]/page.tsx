@@ -100,7 +100,7 @@ export default function TeamDetailPage() {
         title={team.name}
         description={team.description || 'Team members, assigned projects, and activity'}
         breadcrumbs={[
-          { label: 'Strata', href: '/overview' },
+          { label: 'WorkSphere', href: '/overview' },
           { label: 'Teams', href: '/teams' },
           { label: team.name },
         ]}

@@ -12,24 +12,22 @@ import {
   format,
   isSameDay,
   isSameMonth,
-  startOfDay,
   startOfMonth,
   startOfWeek,
   subDays,
   subMonths,
   subWeeks,
 } from 'date-fns';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from 'lucide-react';
 import { toast } from 'sonner';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Plus } from 'lucide-react';
 import { OrganizationMemberDto, ProjectDto, hasOrgPermission } from '@strata/shared';
 import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth.store';
+import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/layout/page-header';
-import { TaskDetailDialog } from '@/components/tasks/task-detail-dialog';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -38,45 +36,56 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { TaskDetailDialog } from '@/components/tasks/task-detail-dialog';
+import { CreateTaskDialog } from '@/components/modals/create-task-dialog';
 
 interface CalendarEvent {
   id: string;
+  kind: 'task_deadline' | 'project_start' | 'project_deadline';
   title: string;
   date: string;
-  kind: 'task_deadline' | 'task_start' | 'project_deadline' | 'project_start';
   projectId: string;
   projectKey: string;
   projectColor: string;
   taskId?: string;
-  identifier?: string;
-  status: string;
-  priority: string;
+  status?: string;
+  priority?: string;
 }
 
 export default function CalendarPage() {
   const queryClient = useQueryClient();
-  const activeOrgId = useAuthStore((s) => s.activeOrgId);
-  const organizations = useAuthStore((s) => s.organizations);
-  const myRole = organizations.find((o) => o.id === activeOrgId)?.myRole;
+  const { activeOrgId, organizations } = useAuthStore();
+  const myRole = organizations.find((o) => o.id === activeOrgId)?.myRole ?? 'team_member';
   const canEditTasks = hasOrgPermission(myRole, 'task:update');
+  const canCreateTasks = hasOrgPermission(myRole, 'task:create');
 
+  const [cursorDate, setCursorDate] = useState(new Date());
   const [view, setView] = useState<'month' | 'week' | 'day'>('month');
-  const [cursorDate, setCursorDate] = useState<Date>(() => new Date());
   const [projectFilter, setProjectFilter] = useState('all');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createDueDate, setCreateDueDate] = useState<string | undefined>(undefined);
 
   const range = useMemo(() => {
-    if (view === 'month') {
-      const mStart = startOfWeek(startOfMonth(cursorDate));
-      const mEnd = endOfWeek(endOfMonth(cursorDate));
-      return { start: mStart, end: mEnd };
+    if (view === 'day') {
+      const s = new Date(cursorDate);
+      s.setHours(0, 0, 0, 0);
+      const e = new Date(cursorDate);
+      e.setHours(23, 59, 59, 999);
+      return { start: s, end: e };
     }
     if (view === 'week') {
-      return { start: startOfWeek(cursorDate), end: endOfWeek(cursorDate) };
+      return {
+        start: startOfWeek(cursorDate),
+        end: endOfWeek(cursorDate),
+      };
     }
-    return { start: startOfDay(cursorDate), end: addDays(startOfDay(cursorDate), 1) };
-  }, [view, cursorDate]);
+    return {
+      start: startOfWeek(startOfMonth(cursorDate)),
+      end: endOfWeek(endOfMonth(cursorDate)),
+    };
+  }, [cursorDate, view]);
 
   const { data: projects = [] } = useQuery({
     queryKey: ['projects', activeOrgId],
@@ -145,12 +154,25 @@ export default function CalendarPage() {
     }
   };
 
+  const openScheduleForDay = (day: Date) => {
+    setCreateDueDate(format(day, 'yyyy-MM-dd'));
+    setCreateOpen(true);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Calendar & Deadlines"
-        description="Track project kickoffs, milestones, and task deadlines across your schedule."
-        breadcrumbs={[{ label: 'Strata' }, { label: 'Calendar' }]}
+        description="Track project kickoffs, milestones, and task deadlines across Month, Week, and Day schedules."
+        breadcrumbs={[{ label: 'WorkSphere' }, { label: 'Calendar' }]}
+        actions={
+          canCreateTasks ? (
+            <Button size="sm" onClick={() => openScheduleForDay(cursorDate)}>
+              <Plus className="h-3.5 w-3.5" />
+              Schedule Task
+            </Button>
+          ) : undefined
+        }
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -164,7 +186,7 @@ export default function CalendarPage() {
           <Button variant="outline" size="icon-sm" onClick={() => navigate(1)}>
             <ChevronRight className="h-4 w-4" />
           </Button>
-          <span className="ml-2 text-sm font-semibold">
+          <span className="ml-2 text-sm font-semibold text-foreground">
             {view === 'day'
               ? format(cursorDate, 'EEEE, MMM d, yyyy')
               : format(cursorDate, 'MMMM yyyy')}
@@ -226,9 +248,15 @@ export default function CalendarPage() {
         <Card>
           <CardContent className="p-5 space-y-3">
             {events.filter((e) => isSameDay(new Date(e.date), cursorDate)).length === 0 ? (
-              <div className="py-12 text-center text-xs text-muted-foreground">
-                <CalendarIcon className="mx-auto mb-2 h-6 w-6 opacity-50" />
-                No deadlines or milestones scheduled for this date.
+              <div className="py-12 text-center text-xs text-muted-foreground space-y-3">
+                <CalendarIcon className="mx-auto h-6 w-6 opacity-50" />
+                <p>No deadlines or milestones scheduled for this date.</p>
+                {canCreateTasks ? (
+                  <Button size="sm" variant="outline" onClick={() => openScheduleForDay(cursorDate)}>
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Deadline for {format(cursorDate, 'MMM d')}
+                  </Button>
+                ) : null}
               </div>
             ) : (
               events
@@ -236,7 +264,7 @@ export default function CalendarPage() {
                 .map((ev) => (
                   <div
                     key={ev.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3 text-xs"
                   >
                     <div className="flex items-center gap-2.5">
                       <span
@@ -244,7 +272,7 @@ export default function CalendarPage() {
                         style={{ backgroundColor: ev.projectColor }}
                       />
                       <div>
-                        <p className="font-semibold">{ev.title}</p>
+                        <p className="font-semibold text-foreground">{ev.title}</p>
                         <p className="text-[11px] text-muted-foreground capitalize">
                           {ev.kind.replace('_', ' ')} · {ev.projectKey}
                         </p>
@@ -303,24 +331,36 @@ export default function CalendarPage() {
                 <div
                   key={day.toISOString()}
                   className={cn(
-                    'min-h-[112px] p-2 space-y-1.5',
+                    'group min-h-[112px] p-2 space-y-1.5',
                     !inMonth && 'bg-muted/25 text-muted-foreground'
                   )}
                 >
                   <div className="flex items-center justify-between">
                     <span
                       className={cn(
-                        'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium',
+                        'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium tabular-nums',
                         isToday && 'bg-primary text-primary-foreground font-semibold'
                       )}
                     >
                       {format(day, 'd')}
                     </span>
-                    {dayEvents.length > 0 ? (
-                      <Badge variant="outline" className="text-[10px] px-1 py-0">
-                        {dayEvents.length}
-                      </Badge>
-                    ) : null}
+                    <div className="flex items-center gap-1">
+                      {canCreateTasks ? (
+                        <button
+                          type="button"
+                          onClick={() => openScheduleForDay(day)}
+                          title={`Add deadline on ${format(day, 'MMM d')}`}
+                          className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground transition-opacity"
+                        >
+                          <Plus className="h-3 w-3" />
+                        </button>
+                      ) : null}
+                      {dayEvents.length > 0 ? (
+                        <Badge variant="outline" className="text-[10px] px-1 py-0 tabular-nums">
+                          {dayEvents.length}
+                        </Badge>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="space-y-1">
                     {dayEvents.slice(0, 3).map((ev) => (
@@ -367,6 +407,11 @@ export default function CalendarPage() {
         taskId={selectedTaskId}
         open={Boolean(selectedTaskId)}
         onOpenChange={(o) => !o && setSelectedTaskId(null)}
+      />
+      <CreateTaskDialog
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        defaultDueDate={createDueDate}
       />
     </div>
   );

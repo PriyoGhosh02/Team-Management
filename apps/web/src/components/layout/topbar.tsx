@@ -1,22 +1,25 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
-  Building2,
   CheckCheck,
+  ChevronRight,
   FolderPlus,
+  HelpCircle,
   LogOut,
   Menu,
   Moon,
   Plus,
   Search,
   Settings,
+  Sparkles,
   Sun,
+  User,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -52,30 +55,61 @@ interface SearchResults {
   comments: Array<{ id: string; taskId: string; projectId: string; body: string }>;
 }
 
+const ROUTE_LABELS: Record<string, string> = {
+  overview: 'Overview',
+  dashboard: 'Dashboard',
+  'my-tasks': 'My Tasks',
+  notifications: 'Inbox',
+  projects: 'Projects',
+  teams: 'Teams',
+  calendar: 'Calendar',
+  files: 'Shared Resources',
+  reports: 'Reports',
+  settings: 'Settings',
+  profile: 'User Profile',
+  onboarding: 'Workspace Setup',
+};
+
 export function Topbar({
   onOpenMobileSidebar,
+  onOpenHelp,
   onOpenCreateProject,
   onOpenCreateTask,
   onOpenCreateTeam,
   onOpenInviteMember,
 }: {
   onOpenMobileSidebar: () => void;
+  onOpenHelp: () => void;
   onOpenCreateProject: () => void;
   onOpenCreateTask: () => void;
   onOpenCreateTeam: () => void;
   onOpenInviteMember: () => void;
 }) {
+  const pathname = usePathname();
   const router = useRouter();
   const queryClient = useQueryClient();
   const { theme, setTheme } = useTheme();
   const user = useAuthStore((s) => s.user);
   const organizations = useAuthStore((s) => s.organizations);
   const activeOrgId = useAuthStore((s) => s.activeOrgId);
-  const setActiveOrgId = useAuthStore((s) => s.setActiveOrgId);
   const clearSession = useAuthStore((s) => s.clearSession);
 
   const activeOrg = organizations.find((o) => o.id === activeOrgId) ?? organizations[0];
   const myRole = activeOrg?.myRole;
+
+  const breadcrumbs = useMemo(() => {
+    const segments = (pathname || '/').split('/').filter(Boolean);
+    const section = segments[0] ?? 'overview';
+    const label = ROUTE_LABELS[section] ?? section;
+    const crumbs: Array<{ label: string; href?: string }> = [
+      { label: activeOrg?.name ?? 'WorkSphere', href: '/overview' },
+      { label, href: segments.length > 1 ? `/${section}` : undefined },
+    ];
+    if (segments.length > 1) {
+      crumbs.push({ label: 'Details' });
+    }
+    return crumbs;
+  }, [pathname, activeOrg?.name]);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -133,10 +167,9 @@ export function Topbar({
 
   const navigateFromSearch = (url: string) => {
     if (debouncedQuery) {
-      setRecentSearches((prev) => [
-        debouncedQuery,
-        ...prev.filter((s) => s !== debouncedQuery),
-      ].slice(0, 5));
+      setRecentSearches((prev) =>
+        [debouncedQuery, ...prev.filter((s) => s !== debouncedQuery)].slice(0, 5)
+      );
     }
     setSearchOpen(false);
     setSearchQuery('');
@@ -154,8 +187,9 @@ export function Topbar({
   const unreadCount = notifData?.unreadCount ?? 0;
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div className="flex items-center gap-2.5 min-w-0">
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 sm:px-6 backdrop-blur supports-[backdrop-filter]:bg-card/85">
+      {/* Left: Mobile Trigger + Breadcrumb Navigation */}
+      <div className="flex items-center gap-3 min-w-0">
         <Button
           variant="ghost"
           size="icon-sm"
@@ -166,58 +200,51 @@ export function Topbar({
           <Menu className="h-4 w-4" />
         </Button>
 
-        {/* Workspace quick selector pill */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="hidden sm:inline-flex gap-1.5 text-xs">
-              <Building2 className="h-3.5 w-3.5 text-primary" />
-              <span className="max-w-[140px] truncate">{activeOrg?.name ?? 'Workspace'}</span>
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuLabel>Switch Workspace</DropdownMenuLabel>
-            {organizations.map((org) => (
-              <DropdownMenuItem
-                key={org.id}
-                onClick={() => {
-                  setActiveOrgId(org.id);
-                  void queryClient.invalidateQueries();
-                }}
-              >
-                {org.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <nav aria-label="Workspace breadcrumb" className="hidden md:flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
+          {breadcrumbs.map((crumb, idx) => (
+            <React.Fragment key={`${crumb.label}-${idx}`}>
+              {idx > 0 ? <ChevronRight className="h-3.5 w-3.5 shrink-0 opacity-60" /> : null}
+              {crumb.href ? (
+                <Link
+                  href={crumb.href}
+                  className="max-w-[160px] truncate hover:text-foreground transition-colors"
+                >
+                  {crumb.label}
+                </Link>
+              ) : (
+                <span className="truncate font-medium text-foreground">{crumb.label}</span>
+              )}
+            </React.Fragment>
+          ))}
+        </nav>
+      </div>
 
-        {/* Global Search Trigger */}
+      {/* Right Controls: Search, Quick Create, Inbox, Help, Theme, Profile */}
+      <div className="flex items-center gap-2 shrink-0">
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="flex h-9 w-full max-w-xs items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground sm:w-64 md:w-80"
+          className="flex h-8.5 w-40 sm:w-56 md:w-64 items-center justify-between gap-2 rounded-md border border-input bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
         >
           <span className="flex items-center gap-2 truncate">
             <Search className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">Search tasks, projects, teams...</span>
+            <span className="truncate">Search WorkSphere...</span>
           </span>
           <kbd className="hidden rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[10px] sm:inline">
             ⌘K
           </kbd>
         </button>
-      </div>
 
-      {/* Right actions */}
-      <div className="flex items-center gap-2">
-        {/* Create New Menu */}
+        {/* Quick Create Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="sm" className="gap-1.5">
               <Plus className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Create</span>
+              <span className="hidden sm:inline">Quick Create</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuLabel>Quick Create</DropdownMenuLabel>
+            <DropdownMenuLabel>Create</DropdownMenuLabel>
             {hasOrgPermission(myRole, 'task:create') ? (
               <DropdownMenuItem onClick={onOpenCreateTask}>
                 <Plus className="h-3.5 w-3.5 text-primary" />
@@ -245,33 +272,21 @@ export function Topbar({
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Theme Switcher */}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-          aria-label="Toggle theme"
-          title="Switch light/dark theme"
-        >
-          <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
-          <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
-        </Button>
-
         {/* Notification Center */}
         <Popover>
           <PopoverTrigger asChild>
-            <Button variant="ghost" size="icon" className="relative" aria-label="Notifications">
+            <Button variant="ghost" size="icon-sm" className="relative" aria-label="Notifications">
               <Bell className="h-4 w-4" />
               {unreadCount > 0 ? (
-                <span className="absolute right-1.5 top-1.5 flex h-2 w-2 rounded-full bg-primary ring-2 ring-card" />
+                <span className="absolute right-1 top-1 flex h-2 w-2 rounded-full bg-primary ring-2 ring-card" />
               ) : null}
             </Button>
           </PopoverTrigger>
           <PopoverContent className="w-80 sm:w-96 p-0">
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
               <div>
-                <p className="text-xs font-semibold">Notifications</p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs font-semibold">Inbox & Notifications</p>
+                <p className="text-[11px] text-muted-foreground tabular-nums">
                   {unreadCount} unread updates
                 </p>
               </div>
@@ -345,37 +360,62 @@ export function Topbar({
                 href="/notifications"
                 className="block rounded-md py-1.5 text-xs font-medium text-primary hover:bg-muted/60"
               >
-                Open Notification Center
+                Open Inbox
               </Link>
             </div>
           </PopoverContent>
         </Popover>
 
-        {/* User Profile Menu */}
+        {/* Help Center Trigger */}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={onOpenHelp}
+          aria-label="Help center"
+          title="Help Center & Shortcuts"
+        >
+          <HelpCircle className="h-4 w-4" />
+        </Button>
+
+        {/* Theme Switcher */}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          aria-label="Toggle theme"
+          title="Switch light/dark theme"
+        >
+          <Sun className="h-4 w-4 rotate-0 scale-100 transition-all dark:-rotate-90 dark:scale-0" />
+          <Moon className="absolute h-4 w-4 rotate-90 scale-0 transition-all dark:rotate-0 dark:scale-100" />
+        </Button>
+
+        {/* User Avatar Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               className="flex items-center gap-2 rounded-full p-0.5 transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <UserAvatar
-                name={user?.name ?? 'User'}
-                src={user?.avatarUrl}
-                size="md"
-              />
+              <UserAvatar name={user?.name ?? 'User'} src={user?.avatarUrl} size="sm" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56">
             <DropdownMenuLabel>
               <p className="text-xs font-semibold text-foreground">{user?.name}</p>
-              <p className="truncate text-[11px] font-normal text-muted-foreground">
-                {user?.email}
-              </p>
+              <p className="truncate text-[11px] font-normal text-muted-foreground">{user?.email}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onClick={() => router.push('/profile')}>
+              <User className="h-3.5 w-3.5" />
+              My Profile
+            </DropdownMenuItem>
             <DropdownMenuItem onClick={() => router.push('/settings')}>
               <Settings className="h-3.5 w-3.5" />
-              Account & Settings
+              Workspace Settings
+            </DropdownMenuItem>
+            <DropdownMenuItem onClick={() => router.push('/onboarding')}>
+              <Sparkles className="h-3.5 w-3.5 text-primary" />
+              Setup Wizard
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -389,7 +429,7 @@ export function Topbar({
         </DropdownMenu>
       </div>
 
-      {/* Global Search Command Dialog */}
+      {/* Global Search Dialog */}
       <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
         <DialogContent className="max-w-xl p-0 overflow-hidden">
           <DialogHeader className="sr-only">
@@ -455,7 +495,7 @@ export function Topbar({
                         key={p.id}
                         type="button"
                         onClick={() => navigateFromSearch(`/projects/${p.id}`)}
-                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs hover:bg-muted"
+                        className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs hover:bg-muted"
                       >
                         <span className="flex items-center gap-2 font-medium">
                           <span
@@ -480,7 +520,7 @@ export function Topbar({
                         key={t.id}
                         type="button"
                         onClick={() => navigateFromSearch(`/projects/${t.projectId}?task=${t.id}`)}
-                        className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs hover:bg-muted"
+                        className="flex w-full items-center justify-between rounded-md px-2.5 py-2 text-left text-xs hover:bg-muted"
                       >
                         <span className="flex items-center gap-2 truncate">
                           <span className="font-mono text-[11px] text-muted-foreground">
@@ -506,7 +546,7 @@ export function Topbar({
                         key={tm.id}
                         type="button"
                         onClick={() => navigateFromSearch(`/teams/${tm.id}`)}
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-muted"
+                        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs hover:bg-muted"
                       >
                         <span
                           className="h-2.5 w-2.5 rounded-full"
@@ -527,8 +567,8 @@ export function Topbar({
                       <button
                         key={m.id}
                         type="button"
-                        onClick={() => navigateFromSearch(`/settings?tab=members`)}
-                        className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs hover:bg-muted"
+                        onClick={() => navigateFromSearch('/settings?tab=members')}
+                        className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-xs hover:bg-muted"
                       >
                         <UserAvatar name={m.name} src={m.avatarUrl} size="sm" />
                         <div>
@@ -552,7 +592,7 @@ export function Topbar({
                         onClick={() =>
                           navigateFromSearch(`/projects/${c.projectId}?task=${c.taskId}`)
                         }
-                        className="block w-full rounded-lg px-2.5 py-2 text-left text-xs hover:bg-muted"
+                        className="block w-full rounded-md px-2.5 py-2 text-left text-xs hover:bg-muted"
                       >
                         <p className="line-clamp-1 text-muted-foreground">{c.body}</p>
                       </button>
