@@ -85,6 +85,7 @@ describe('Strata Full-Stack API & Socket.IO Integration Suite', () => {
     expect(regRes.status).toBe(201);
     expect(regRes.body.success).toBe(true);
     expect(regRes.body.data.accessToken).toBeTruthy();
+    expect(regRes.body.data.organization?.name).toBe('Acme Studio');
     expect(regRes.body.data.user.isEmailVerified).toBe(false);
 
     const cookies1 = extractCookies(regRes.headers['set-cookie']);

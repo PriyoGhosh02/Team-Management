@@ -27,7 +27,7 @@ import {
   NotFoundError,
   UnauthorizedError,
 } from '../utils/errors';
-import { toUserDto } from '../utils/serializers';
+import { toOrganizationDto, toUserDto } from '../utils/serializers';
 import { emailService } from './email.service';
 import { getProviderInstance, storageService } from './storage/storage.service';
 
@@ -160,7 +160,7 @@ export async function registerUser(
     lastLoginAt: new Date(),
   });
 
-  await store.organizations.createWithOwner({
+  const { organization } = await store.organizations.createWithOwner({
     name: orgName,
     slug,
     ownerId: user.id,
@@ -174,6 +174,7 @@ export async function registerUser(
     accessToken,
     csrfToken,
     user: toUserDto(user),
+    organization: toOrganizationDto(organization, { myRole: 'org_owner' }),
   };
 }
 
@@ -250,7 +251,7 @@ export async function loginWithGoogle(
     user = (await store.users.updateById(user.id, patch)) ?? user;
   } else {
     isNewUser = true;
-    const rawName = (decoded.name ?? email.split('@')[0] ?? 'Strata User').trim();
+    const rawName = (decoded.name ?? email.split('@')[0] ?? 'WorkSphere User').trim();
     const displayName = rawName.length >= 2 ? rawName.slice(0, 80) : `${rawName} User`;
     const passwordHash = await hashPassword(generateRandomToken(32));
     const orgName =

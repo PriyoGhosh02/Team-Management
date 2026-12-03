@@ -75,13 +75,13 @@ class EmailService {
     const url = `${env.APP_URL}/verify-email?token=${encodeURIComponent(token)}`;
     await this.send({
       to,
-      subject: 'Verify your Strata email address',
-      text: `Hi ${name},\n\nVerify your Strata email address by visiting:\n${url}\n\nThis link expires in 24 hours.`,
+      subject: 'Verify your WorkSphere email address',
+      text: `Hi ${name},\n\nVerify your WorkSphere email address by visiting:\n${url}\n\nThis link expires in 24 hours.`,
       html: `
         <div style="font-family:Inter,system-ui,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
           <h2 style="margin:0 0 12px;">Verify your email address</h2>
           <p>Hi ${escapeHtml(name)},</p>
-          <p>Thanks for joining Strata. Click below to verify your email address:</p>
+          <p>Thanks for joining WorkSphere. Click below to verify your email address:</p>
           <p style="margin:24px 0;">
             <a href="${url}" style="background:#4f46e5;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
               Verify Email
@@ -97,13 +97,13 @@ class EmailService {
     const url = `${env.APP_URL}/reset-password?token=${encodeURIComponent(token)}`;
     await this.send({
       to,
-      subject: 'Reset your Strata password',
+      subject: 'Reset your WorkSphere password',
       text: `Hi ${name},\n\nReset your password by visiting:\n${url}\n\nThis link expires in 1 hour. If you did not request this, ignore this email.`,
       html: `
         <div style="font-family:Inter,system-ui,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
           <h2 style="margin:0 0 12px;">Reset your password</h2>
           <p>Hi ${escapeHtml(name)},</p>
-          <p>We received a request to reset your Strata password. Click below to set a new password:</p>
+          <p>We received a request to reset your WorkSphere password. Click below to set a new password:</p>
           <p style="margin:24px 0;">
             <a href="${url}" style="background:#4f46e5;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
               Reset Password
@@ -125,7 +125,7 @@ class EmailService {
     const url = `${env.APP_URL}/invitations/accept?token=${encodeURIComponent(params.token)}`;
     await this.send({
       to: params.to,
-      subject: `${params.inviterName} invited you to ${params.organizationName} on Strata`,
+      subject: `${params.inviterName} invited you to ${params.organizationName} on WorkSphere`,
       text: `Hi,\n\n${params.inviterName} invited you to join ${params.organizationName} as ${params.roleLabel}.\n\nAccept the invitation here:\n${url}`,
       html: `
         <div style="font-family:Inter,system-ui,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">

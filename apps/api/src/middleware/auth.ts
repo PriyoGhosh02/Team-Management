@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { PlatformRole } from '@strata/shared';
-import { corsOriginList } from '../config/env';
+import { isOriginAllowed } from '../config/env';
 import { getStore } from '../repositories';
 import { UserRecord } from '../repositories/types';
 import { verifyAccessToken } from '../utils/crypto';
@@ -79,7 +79,7 @@ export const REFRESH_COOKIE_NAME = 'strata_refresh';
  */
 export function requireCsrf(req: Request, _res: Response, next: NextFunction): void {
   const origin = req.headers.origin;
-  if (origin && !corsOriginList.includes(origin)) {
+  if (origin && !isOriginAllowed(origin)) {
     return next(new ForbiddenError('Untrusted request origin', 'CSRF_ORIGIN_MISMATCH'));
   }
 

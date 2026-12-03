@@ -133,10 +133,16 @@ export async function apiRequest<T>(
           : undefined,
     });
   } catch {
+    const isRemoteHttpsCallingLocal =
+      typeof window !== 'undefined' &&
+      window.location.protocol === 'https:' &&
+      API_BASE_URL.startsWith('http://localhost');
     throw new ApiClientError(
       0,
       'NETWORK_ERROR',
-      `Cannot connect to API server at ${API_BASE_URL}. Please ensure the backend server is running.`
+      isRemoteHttpsCallingLocal
+        ? `API requests from ${window.location.origin} are pointing to ${API_BASE_URL}. Set NEXT_PUBLIC_API_URL and NEXT_PUBLIC_SOCKET_URL in your hosting environment to your deployed backend URL.`
+        : `Cannot connect to API server at ${API_BASE_URL}. Please ensure the backend server is running.`
     );
   }
 

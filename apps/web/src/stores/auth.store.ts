@@ -70,11 +70,12 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   setUser: (user) => set({ user }),
 
   setOrganizations: (organizations) => {
+    const validOrgs = organizations.filter((o): o is OrganizationDto => Boolean(o && o.id));
     const currentActive = get().activeOrgId;
-    const stillValid = organizations.some((o) => o.id === currentActive);
-    const nextActiveId = stillValid ? currentActive : organizations[0]?.id ?? null;
+    const stillValid = validOrgs.some((o) => o.id === currentActive);
+    const nextActiveId = stillValid ? currentActive : validOrgs[0]?.id ?? null;
     writeUiPref(ACTIVE_ORG_STORAGE_KEY, nextActiveId);
-    set({ organizations, activeOrgId: nextActiveId });
+    set({ organizations: validOrgs, activeOrgId: nextActiveId });
   },
 
   setActiveOrgId: (orgId) => {

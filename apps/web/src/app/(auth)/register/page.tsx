@@ -46,7 +46,7 @@ export default function RegisterPage() {
         accessToken: string;
         csrfToken: string;
         user: UserDto;
-        organization: OrganizationDto;
+        organization?: OrganizationDto;
       }>('/api/auth/register', payload, { skipAuth: true, orgId: null });
 
       setSession({
@@ -54,7 +54,15 @@ export default function RegisterPage() {
         csrfToken: data.csrfToken,
         user: data.user,
       });
-      setOrganizations([data.organization]);
+      if (data.organization) {
+        setOrganizations([data.organization]);
+      } else {
+        const meRes = await api.get<{ user: UserDto; organizations: OrganizationDto[] }>(
+          '/api/auth/me',
+          { orgId: null }
+        );
+        setOrganizations(meRes.data.organizations);
+      }
       toast.success('Workspace created! Welcome to WorkSphere.');
       router.replace('/onboarding');
     } catch (err) {

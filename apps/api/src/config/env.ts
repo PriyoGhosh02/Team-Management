@@ -108,6 +108,27 @@ if (env.NODE_ENV === 'production') {
   }
 }
 
-export const corsOriginList = env.CORS_ORIGINS.split(',')
-  .map((o) => o.trim())
-  .filter(Boolean);
+export const corsOriginList = Array.from(
+  new Set([
+    ...env.CORS_ORIGINS.split(',')
+      .map((o) => o.trim().replace(/\/$/, ''))
+      .filter(Boolean),
+    env.APP_URL.trim().replace(/\/$/, ''),
+  ])
+);
+
+const wildcardMatchers = corsOriginList
+  .filter((entry) => entry.includes('*'))
+  .map((pattern) => {
+    const escaped = pattern
+      .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\*/g, '[^.]+');
+    return new RegExp(`^${escaped}$`);
+  });
+
+export function isOriginAllowed(origin: string | undefined): boolean {
+  if (!origin) return true;
+  const normalized = origin.trim().replace(/\/$/, '');
+  if (corsOriginList.includes(normalized)) return true;
+  return wildcardMatchers.some((re) => re.test(normalized));
+}

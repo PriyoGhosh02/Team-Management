@@ -2,7 +2,7 @@ import { Server as HttpServer } from 'node:http';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import { ClientToServerEvents, ServerToClientEvents } from '@strata/shared';
-import { corsOriginList } from '../config/env';
+import { isOriginAllowed } from '../config/env';
 import { logger } from '../config/logger';
 import { createRedisPubSubClients } from '../config/redis';
 import { getStore } from '../repositories';
@@ -21,7 +21,13 @@ interface SocketUserData {
 export async function initializeSocketServer(httpServer: HttpServer): Promise<TypedIO> {
   const io: TypedIO = new SocketIOServer(httpServer, {
     cors: {
-      origin: corsOriginList,
+      origin: (origin, callback) => {
+        if (isOriginAllowed(origin)) {
+          callback(null, true);
+        } else {
+          callback(new Error(`Origin ${origin} not allowed by CORS`));
+        }
+      },
       credentials: true,
     },
     transports: ['websocket', 'polling'],

@@ -5,8 +5,24 @@ import { logger } from './logger';
 
 let memoryReplSet: { getUri: () => string; stop: () => Promise<unknown> } | null = null;
 let warnedStandaloneTx = false;
+export let usedInMemoryFallback = false;
+
+function isLocalMongoConnectionFailure(uri: string, err: unknown): boolean {
+  const isLocalHost =
+    uri.includes('localhost') || uri.includes('127.0.0.1') || uri.includes('::1');
+  if (!isLocalHost || !err || typeof err !== 'object') return false;
+  const name = (err as { name?: string }).name ?? '';
+  const message = (err as { message?: string }).message ?? '';
+  return (
+    name === 'MongooseServerSelectionError' ||
+    message.includes('ECONNREFUSED') ||
+    message.includes('Server selection timed out')
+  );
+}
 
 export async function connectDatabase(customUri?: string): Promise<void> {
+  usedInMemoryFallback = false;
+
   if (!customUri && env.DB_PROVIDER === 'dataconnect') {
     getFirebaseDataConnect();
     logger.info(
@@ -36,10 +52,37 @@ export async function connectDatabase(customUri?: string): Promise<void> {
   }
 
   mongoose.set('strictQuery', true);
-  await mongoose.connect(uri, {
-    autoIndex: true,
-    serverSelectionTimeoutMS: 10000,
-  });
+  try {
+    await mongoose.connect(uri, {
+      autoIndex: true,
+      serverSelectionTimeoutMS: env.NODE_ENV === 'development' && !customUri ? 3500 : 10000,
+    });
+  } catch (err) {
+    if (
+      env.NODE_ENV === 'development' &&
+      !customUri &&
+      !env.USE_IN_MEMORY_DB &&
+      isLocalMongoConnectionFailure(uri, err)
+    ) {
+      logger.warn(
+        { uri },
+        'Local MongoDB is unreachable; falling back to in-memory MongoDB for local development'
+      );
+      const { MongoMemoryReplSet } = await import('mongodb-memory-server');
+      const replSet = await MongoMemoryReplSet.create({
+        replSet: { count: 1, storageEngine: 'wiredTiger' },
+      });
+      memoryReplSet = replSet;
+      usedInMemoryFallback = true;
+      uri = replSet.getUri('strata_saas');
+      await mongoose.connect(uri, {
+        autoIndex: true,
+        serverSelectionTimeoutMS: 10000,
+      });
+    } else {
+      throw err;
+    }
+  }
 
   logger.info('Connected to MongoDB');
 }
