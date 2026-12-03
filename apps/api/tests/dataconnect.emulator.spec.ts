@@ -1,8 +1,9 @@
 import http from 'node:http';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createApp } from '../src/app';
 import { connectDatabase, disconnectDatabase } from '../src/config/database';
+import * as firebaseConfig from '../src/config/firebase';
 import { processUpcomingDeadlineReminders } from '../src/jobs/deadline-reminder.job';
 import { seedDemoWorkspace } from '../src/scripts/seed';
 import { emailService } from '../src/services/email.service';
@@ -323,5 +324,47 @@ describe('Strata Firebase SQL Connect (Data Connect) Integration Suite', () => {
     expect(searchRes.body.data.tasks.length).toBeGreaterThanOrEqual(1);
 
     expect(rotatedAccess).toBeTruthy();
+  });
+
+  it('authenticates Google Sign-In ID tokens via PostgreSQL SQL Connect and provisions workspace', async () => {
+    const email = `google.sql.${Date.now()}@agency.dev`;
+    const verifyIdTokenMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        uid: 'google-sql-uid-1',
+        email,
+        email_verified: true,
+        name: 'Ada Lovelace',
+        picture: 'https://lh3.googleusercontent.com/ada.png',
+      })
+      .mockResolvedValueOnce({
+        uid: 'google-sql-uid-1',
+        email,
+        email_verified: true,
+        name: 'Ada Lovelace',
+      });
+
+    const spy = vi.spyOn(firebaseConfig, 'getFirebaseAuth').mockReturnValue({
+      verifyIdToken: verifyIdTokenMock,
+    } as never);
+
+    try {
+      const firstRes = await request(app).post('/api/auth/google').send({
+        idToken: 'mock-sql-google-id-token-abcdef',
+        organizationName: 'Analytical Engine Org',
+      });
+      expect(firstRes.status).toBe(201);
+      expect(firstRes.body.data.isNewUser).toBe(true);
+      expect(firstRes.body.data.user.email).toBe(email);
+      expect(firstRes.body.data.user.isEmailVerified).toBe(true);
+
+      const secondRes = await request(app).post('/api/auth/google').send({
+        idToken: 'mock-sql-google-id-token-ghijkl',
+      });
+      expect(secondRes.status).toBe(200);
+      expect(secondRes.body.data.isNewUser).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

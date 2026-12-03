@@ -5,6 +5,20 @@
   "storage": {
     "rules": "storage.rules"
   },
+  "auth": {
+    "providers": {
+      "anonymous": false,
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Strata",
+        "supportEmail": "priyoghosh02@gmail.com",
+        "authorizedRedirectUris": [
+          "https://team-management-5c1d7.firebaseapp.com/__/auth/handler",
+          "http://localhost:3000"
+        ]
+      }
+    }
+  },
   "emulators": {
     "ui": {
       "enabled": false

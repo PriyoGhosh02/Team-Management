@@ -2,12 +2,14 @@ import crypto from 'node:crypto';
 import { CookieOptions, Response } from 'express';
 import {
   ChangePasswordInput,
+  GoogleAuthInput,
   LoginInput,
   RegisterInput,
   ResetPasswordInput,
   UpdateProfileInput,
 } from '@strata/shared';
 import { env } from '../config/env';
+import { getFirebaseAuth } from '../config/firebase';
 import { logger } from '../config/logger';
 import { CSRF_COOKIE_NAME, REFRESH_COOKIE_NAME } from '../middleware/auth';
 import { getStore } from '../repositories';
@@ -200,6 +202,87 @@ export async function loginUser(
     accessToken,
     csrfToken,
     user: toUserDto(updated),
+  };
+}
+
+export async function loginWithGoogle(
+  input: GoogleAuthInput,
+  meta: SessionMeta,
+  res: Response
+) {
+  let decoded;
+  try {
+    decoded = await getFirebaseAuth().verifyIdToken(input.idToken);
+  } catch (err) {
+    logger.warn({ err }, 'Failed to verify Firebase Google ID token');
+    throw new UnauthorizedError(
+      'Google authentication token is invalid or expired',
+      'INVALID_GOOGLE_TOKEN'
+    );
+  }
+
+  if (!decoded.email || decoded.email_verified === false) {
+    throw new UnauthorizedError(
+      'Google account must include a verified email address',
+      'EMAIL_NOT_VERIFIED'
+    );
+  }
+
+  const store = getStore();
+  const email = decoded.email.toLowerCase();
+  const pictureUrl = typeof decoded.picture === 'string' && decoded.picture ? decoded.picture : null;
+
+  let user = await store.users.findByEmail(email);
+  let isNewUser = false;
+
+  if (user) {
+    const patch: Parameters<typeof store.users.updateById>[1] = {
+      lastLoginAt: new Date(),
+    };
+    if (!user.isEmailVerified) {
+      patch.isEmailVerified = true;
+      patch.emailVerificationTokenHash = null;
+      patch.emailVerificationExpiresAt = null;
+    }
+    if (!user.avatarUrl && pictureUrl) {
+      patch.avatarUrl = pictureUrl;
+    }
+    user = (await store.users.updateById(user.id, patch)) ?? user;
+  } else {
+    isNewUser = true;
+    const rawName = (decoded.name ?? email.split('@')[0] ?? 'Strata User').trim();
+    const displayName = rawName.length >= 2 ? rawName.slice(0, 80) : `${rawName} User`;
+    const passwordHash = await hashPassword(generateRandomToken(32));
+    const orgName =
+      input.organizationName?.trim() || `${displayName.split(' ')[0]}'s Workspace`;
+    const slug = await createUniqueSlug(orgName);
+
+    user = await store.users.create({
+      name: displayName,
+      email,
+      passwordHash,
+      isEmailVerified: true,
+      lastLoginAt: new Date(),
+    });
+
+    if (pictureUrl) {
+      user = (await store.users.updateById(user.id, { avatarUrl: pictureUrl })) ?? user;
+    }
+
+    await store.organizations.createWithOwner({
+      name: orgName,
+      slug,
+      ownerId: user.id,
+    });
+  }
+
+  const { accessToken, csrfToken } = await issueSessionTokens(user, meta, res);
+
+  return {
+    accessToken,
+    csrfToken,
+    user: toUserDto(user),
+    isNewUser,
   };
 }
 

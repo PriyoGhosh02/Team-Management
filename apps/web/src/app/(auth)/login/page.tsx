@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { LoginInput, OrganizationDto, UserDto, loginSchema } from '@strata/shared';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
+import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -113,6 +114,8 @@ export default function LoginPage() {
                 {submitting ? 'Signing in...' : 'Sign In'}
               </Button>
             </form>
+
+            <GoogleAuthButton disabled={submitting} />
 
             <p className="mt-4 text-center text-xs text-muted-foreground">
               Don&apos;t have an account?{' '}

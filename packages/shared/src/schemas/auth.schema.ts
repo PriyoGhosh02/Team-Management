@@ -18,6 +18,11 @@ export const loginSchema = z.object({
   password: z.string().min(1, 'Password is required'),
 });
 
+export const googleAuthSchema = z.object({
+  idToken: z.string().min(20, 'Valid Google/Firebase ID token is required'),
+  organizationName: z.string().trim().min(2).max(80).optional(),
+});
+
 export const forgotPasswordSchema = z.object({
   email: z.string().trim().email('Invalid email address').toLowerCase(),
 });
@@ -68,6 +73,7 @@ export const updateProfileSchema = z.object({
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type GoogleAuthInput = z.infer<typeof googleAuthSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

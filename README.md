@@ -18,7 +18,7 @@ This repository is structured as an **npm workspaces monorepo**:
 ## Key Features Implemented
 
 - **Authentication & Security**:
-  - Registration, email verification, login, forgot/reset password, change password, profile & avatar upload.
+  - Registration, email verification, login, Google Sign-In (`Firebase Auth` -> `POST /api/auth/google`), forgot/reset password, change password, profile & avatar upload.
   - Short-lived JWT access tokens kept **strictly in client memory** (never `localStorage`).
   - Opaque `HttpOnly` refresh token rotation with **reuse detection & session family revocation**.
   - Double-submit CSRF protection (`strata_csrf` cookie + `X-CSRF-Token`) and origin checks.

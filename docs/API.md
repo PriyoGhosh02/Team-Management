@@ -41,6 +41,7 @@ Base URL: `${API_URL}/api`
 - `GET /api/auth/csrf` — Issues `strata_csrf` cookie and returns `{ csrfToken }`
 - `POST /api/auth/register` — Register user & create initial workspace
 - `POST /api/auth/login` — Authenticate and issue access token + HttpOnly refresh cookie
+- `POST /api/auth/google` — Verify Firebase Google ID token (`{ idToken, organizationName? }`), auto-provision user/workspace on first login, and issue Strata session tokens + cookies
 - `POST /api/auth/refresh` — Rotate refresh token (detects reuse & revokes token family)
 - `POST /api/auth/logout` — Revoke current session refresh token
 - `POST /api/auth/logout-all` — Revoke all active sessions for current user

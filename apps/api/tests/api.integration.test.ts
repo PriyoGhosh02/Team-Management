@@ -1,11 +1,12 @@
 import http from 'node:http';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose from 'mongoose';
 import { io as ioClient, Socket } from 'socket.io-client';
 import { createApp } from '../src/app';
 import { connectDatabase, disconnectDatabase } from '../src/config/database';
+import * as firebaseConfig from '../src/config/firebase';
 import { processUpcomingDeadlineReminders } from '../src/jobs/deadline-reminder.job';
 import { emailService } from '../src/services/email.service';
 import { initializeSocketServer } from '../src/sockets';
@@ -151,6 +152,61 @@ describe('Strata Full-Stack API & Socket.IO Integration Suite', () => {
       .send({ email: 'alice@agency.dev', password: 'NewPassword456' });
     expect(loginRes.status).toBe(200);
     expect(loginRes.body.data.accessToken).toBeTruthy();
+  });
+
+  it('authenticates new and existing users via Google ID token verification and rejects invalid tokens', async () => {
+    const verifyIdTokenMock = vi.fn().mockResolvedValueOnce({
+      uid: 'google-uid-1',
+      email: 'google.user@agency.dev',
+      email_verified: true,
+      name: 'Grace Hopper',
+      picture: 'https://lh3.googleusercontent.com/avatar.png',
+    });
+
+    const authSpy = vi.spyOn(firebaseConfig, 'getFirebaseAuth').mockReturnValue({
+      verifyIdToken: verifyIdTokenMock,
+    } as never);
+
+    try {
+      const firstRes = await request(app).post('/api/auth/google').send({
+        idToken: 'mock-firebase-google-id-token-12345',
+        organizationName: 'Compiler Labs',
+      });
+      expect(firstRes.status).toBe(201);
+      expect(firstRes.body.data.isNewUser).toBe(true);
+      expect(firstRes.body.data.user.email).toBe('google.user@agency.dev');
+      expect(firstRes.body.data.user.isEmailVerified).toBe(true);
+      expect(firstRes.body.data.accessToken).toBeTruthy();
+
+      const meRes = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${firstRes.body.data.accessToken}`);
+      expect(meRes.status).toBe(200);
+      expect(meRes.body.data.organizations[0].name).toBe('Compiler Labs');
+
+      // Second Google login signs into existing account cleanly
+      verifyIdTokenMock.mockResolvedValueOnce({
+        uid: 'google-uid-1',
+        email: 'google.user@agency.dev',
+        email_verified: true,
+        name: 'Grace Hopper',
+      });
+      const secondRes = await request(app).post('/api/auth/google').send({
+        idToken: 'mock-firebase-google-id-token-67890',
+      });
+      expect(secondRes.status).toBe(200);
+      expect(secondRes.body.data.isNewUser).toBe(false);
+
+      // Invalid token fails with 401
+      verifyIdTokenMock.mockRejectedValueOnce(new Error('Token expired'));
+      const badRes = await request(app).post('/api/auth/google').send({
+        idToken: 'invalid-firebase-google-id-token-000',
+      });
+      expect(badRes.status).toBe(401);
+      expect(badRes.body.error.code).toBe('INVALID_GOOGLE_TOKEN');
+    } finally {
+      authSpy.mockRestore();
+    }
   });
 
   it('enforces multi-org isolation, RBAC, invitation lifecycle, and strict guest/client project isolation', async () => {

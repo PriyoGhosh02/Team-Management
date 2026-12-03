@@ -35,6 +35,15 @@ export async function login(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+export async function googleAuth(req: Request, res: Response, next: NextFunction) {
+  try {
+    const result = await authService.loginWithGoogle(req.body, getSessionMeta(req), res);
+    res.status(result.isNewUser ? 201 : 200).json({ success: true, data: result });
+  } catch (err) {
+    next(err);
+  }
+}
+
 export async function refresh(req: Request, res: Response, next: NextFunction) {
   try {
     const rawToken = req.cookies?.[REFRESH_COOKIE_NAME] as string | undefined;

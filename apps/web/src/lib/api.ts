@@ -120,16 +120,25 @@ export async function apiRequest<T>(
     headers.set('X-CSRF-Token', csrf);
   }
 
-  const res = await fetch(`${API_BASE_URL}${path}`, {
-    ...options,
-    credentials: 'include',
-    headers,
-    body: options.isMultipart
-      ? (options.body as BodyInit)
-      : options.body !== undefined
-        ? JSON.stringify(options.body)
-        : undefined,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}${path}`, {
+      ...options,
+      credentials: 'include',
+      headers,
+      body: options.isMultipart
+        ? (options.body as BodyInit)
+        : options.body !== undefined
+          ? JSON.stringify(options.body)
+          : undefined,
+    });
+  } catch {
+    throw new ApiClientError(
+      0,
+      'NETWORK_ERROR',
+      `Cannot connect to API server at ${API_BASE_URL}. Please ensure the backend server is running.`
+    );
+  }
 
   if (res.status === 401 && !options.skipAuth && !isRetry && !path.startsWith('/api/auth/refresh')) {
     const refreshed = await refreshAccessToken();

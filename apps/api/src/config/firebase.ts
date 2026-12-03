@@ -1,4 +1,5 @@
 import { App, applicationDefault, cert, getApps, initializeApp } from 'firebase-admin/app';
+import { Auth, getAuth } from 'firebase-admin/auth';
 import { DataConnect, getDataConnect } from 'firebase-admin/data-connect';
 import { getStorage } from 'firebase-admin/storage';
 import { env } from './env';
@@ -78,4 +79,9 @@ export function getFirebaseDataConnect(): DataConnect {
 export function getFirebaseStorageBucket() {
   const app = getFirebaseAdminApp();
   return getStorage(app).bucket(env.FIREBASE_STORAGE_BUCKET);
+}
+
+export function getFirebaseAuth(): Auth {
+  const app = getFirebaseAdminApp();
+  return getAuth(app);
 }

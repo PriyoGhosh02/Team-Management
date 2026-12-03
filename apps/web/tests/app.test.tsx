@@ -12,6 +12,7 @@ import { CreateTaskDialog } from '@/components/modals/create-task-dialog';
 import { KanbanBoard } from '@/components/kanban/kanban-board';
 import { useAuthStore } from '@/stores/auth.store';
 import { api } from '@/lib/api';
+import * as firebaseLib from '@/lib/firebase';
 import { mockReplace } from './setup';
 
 vi.mock('@/hooks/use-socket', () => ({
@@ -91,6 +92,60 @@ describe('Strata Frontend Components & Flows', () => {
       expect(postSpy).toHaveBeenCalledWith(
         '/api/auth/login',
         { email: 'alex@studio.io', password: 'Password123' },
+        { skipAuth: true, orgId: null }
+      );
+      expect(mockReplace).toHaveBeenCalledWith('/dashboard');
+    });
+  });
+
+  it('triggers Google sign-in flow from LoginPage and exchanges ID token with backend', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(firebaseLib, 'signInWithGooglePopup').mockResolvedValueOnce(
+      'firebase-google-id-token-abcdef123456'
+    );
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValueOnce({
+      data: {
+        accessToken: 'jwt-google-token',
+        csrfToken: 'csrf-token',
+        user: {
+          id: 'u2',
+          name: 'Grace Hopper',
+          email: 'grace@agency.dev',
+          avatarUrl: null,
+          platformRole: 'user',
+          bio: null,
+          isEmailVerified: true,
+          notificationPreferences: {
+            taskAssigned: true,
+            deadlineChanged: true,
+            mentioned: true,
+            invitation: true,
+            statusChanged: true,
+            projectAssigned: true,
+            deadlineApproaching: true,
+            emailDigest: false,
+          },
+          lastLoginAt: null,
+          createdAt: new Date().toISOString(),
+        },
+        isNewUser: true,
+      },
+    });
+    vi.spyOn(api, 'get').mockResolvedValueOnce({
+      data: {
+        user: useAuthStore.getState().user,
+        organizations: [{ id: 'org1', name: 'Grace Workspace' }],
+      },
+    });
+
+    renderWithQuery(<LoginPage />);
+
+    await user.click(screen.getByRole('button', { name: /continue with google/i }));
+
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith(
+        '/api/auth/google',
+        { idToken: 'firebase-google-id-token-abcdef123456' },
         { skipAuth: true, orgId: null }
       );
       expect(mockReplace).toHaveBeenCalledWith('/dashboard');

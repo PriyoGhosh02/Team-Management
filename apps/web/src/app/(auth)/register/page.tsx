@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { OrganizationDto, RegisterInput, UserDto, registerSchema } from '@strata/shared';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/stores/auth.store';
+import { GoogleAuthButton } from '@/components/auth/google-auth-button';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -122,6 +123,11 @@ export default function RegisterPage() {
                 {submitting ? 'Creating workspace...' : 'Create Account'}
               </Button>
             </form>
+
+            <GoogleAuthButton
+              organizationName={form.watch('organizationName')}
+              disabled={submitting}
+            />
 
             <p className="mt-4 text-center text-xs text-muted-foreground">
               Already have an account?{' '}
